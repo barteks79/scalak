@@ -2,7 +2,7 @@
 
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, usePlotArea, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, Pie, PieChart, usePlotArea, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import {
   ChartContainer,
@@ -201,52 +201,5 @@ export function CategoryPie({ rows }: { rows: (Row & { id: CategoryId })[] }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-const ranking = { revenue: { label: "Sprzedaż", color: "var(--primary)" } } satisfies ChartConfig;
-
-export function RankingBars({ rows, label, nameWidth }: { rows: Row[]; label: string; nameWidth: number }) {
-  return (
-    <ChartContainer config={ranking} className={cn(base, "mt-4")} style={{ height: rows.length * 48 }}>
-      <BarChart data={rows} layout="vertical" aria-label={label} margin={{ left: 0, right: 76, top: 0, bottom: 0 }}>
-        <XAxis type="number" hide />
-        <YAxis
-          type="category"
-          dataKey="name"
-          width={nameWidth}
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
-          interval={0}
-          tick={{ lineHeight: "1.2em" }}
-        />
-        <ChartTooltip
-          content={
-            <ChartTooltipContent
-              className="text-sm"
-              labelFormatter={(_, payload) => payload[0]?.payload.name}
-              formatter={(value, _, item) => (
-                <span>
-                  <span className="font-medium">{formatPrice(Number(value))}</span>
-                  <span className="text-muted-foreground">
-                    , {item.payload.pieces}&nbsp;szt., {item.payload.share}% sprzedaży
-                  </span>
-                </span>
-              )}
-            />
-          }
-        />
-        <Bar dataKey="revenue" fill="var(--color-revenue)" radius={5} maxBarSize={22}>
-          <LabelList
-            dataKey="revenue"
-            position="right"
-            offset={8}
-            className="fill-foreground font-medium"
-            formatter={(v) => formatPrice(Number(v))}
-          />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
   );
 }

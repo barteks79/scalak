@@ -1,10 +1,11 @@
 import { count, inArray, sql } from "drizzle-orm";
 import { ArrowRightIcon, MinusIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Line, Loading } from "@/components/loading";
-import { CategoryPie, RankingBars } from "@/components/panel-charts";
+import { CategoryPie } from "@/components/panel-charts";
 import { Pills, PillsSkeleton } from "@/components/pills";
 import { SalesChart } from "@/components/sales-chart";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +14,7 @@ import { orders, stock } from "@/db/schema";
 import { visibleOrders } from "@/lib/demo";
 import { readOffer } from "@/lib/offer";
 import { OPEN, orderNumber } from "@/lib/order";
-import { catalogue, categories, formatPrice, isLow, plural, variantsOf, withOffer } from "@/lib/products";
+import { catalogue, categories, formatPrice, isLow, photo, plural, variantsOf, withOffer } from "@/lib/products";
 import { requireAdmin } from "@/lib/session";
 import { pl } from "@/lib/shop";
 import { change, DEMO_ORDERS, ranges, summarize, type Day, type Range } from "@/lib/stats";
@@ -84,7 +85,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
 
   const products = sold.flatMap((s) => {
     const product = catalogue.find((p) => p.id === s.id);
-    return product ? [{ ...s, name: product.name, category: product.category }] : [];
+    return product ? [{ ...s, name: product.name, category: product.category, image: photo(variantsOf(product)[0]) }] : [];
   });
   const total = products.reduce((n, p) => n + p.revenue, 0);
   const byCategory = categories
@@ -159,13 +160,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
         </div>
         <section className={cn(card, "lg:col-span-3")}>
           <h3 className="text-lg text-muted-foreground">Najlepiej sprzedają się</h3>
-          {nothing || (
-            <RankingBars
-              rows={products.slice(0, 6).map(withShare)}
-              label="Najlepiej sprzedające się produkty"
-              nameWidth={128}
-            />
-          )}
+          {nothing || <Bestsellers rows={products.slice(0, 6).map(withShare)} />}
         </section>
       </div>
       <p className="mt-6 max-w-[75ch] text-muted-foreground">
@@ -177,6 +172,42 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
 }
 
 const card = "rounded-2xl border p-5 sm:p-6";
+
+/** Najpierw lewa kolumna, potem prawa. */
+const ranking = "mt-5 grid gap-x-12 gap-y-6 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-3";
+
+/** Najdłuższy pasek ma pierwszy produkt, a reszta jest do niego porównana. */
+function Bestsellers({
+  rows,
+}: {
+  rows: { id: string; name: string; image: string; pieces: number; revenue: number; share: number }[];
+}) {
+  return (
+    <ol className={ranking}>
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-center gap-3 sm:gap-4">
+          <Image src={r.image} alt="" width={800} height={800} sizes="64px" className="size-14 shrink-0 rounded-xl bg-tile sm:size-16" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline justify-between gap-2 font-medium">
+              {r.name}
+              <span className="whitespace-nowrap">{formatPrice(r.revenue)}</span>
+            </p>
+            <div aria-hidden className="my-1.5 h-2 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary duration-1000 motion-safe:animate-in motion-safe:slide-in-from-left motion-safe:transition-[width]"
+                style={{ width: `${(r.revenue / rows[0].revenue) * 100}%` }}
+              />
+            </div>
+            <p className="flex justify-between gap-4 text-sm text-muted-foreground">
+              {r.pieces}&nbsp;szt.
+              <span>{r.share}% sprzedaży</span>
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Todo({ n, href, children }: { n: number; href: string; children: ReactNode }) {
   return (
@@ -269,12 +300,14 @@ function OverviewSkeleton() {
         </div>
         <div className={cn(card, "lg:col-span-3")}>
           <Line className="w-44 text-lg" />
-          <div className="mt-4">
-            {[100, 34, 24, 18, 16, 15].map((width) => (
-              <div key={width} className="flex h-12 items-center gap-2 pr-19">
-                <Line className="w-30 shrink-0 text-sm" />
+          <div className={ranking}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex items-center gap-3 sm:gap-4">
+                <Skeleton className="size-14 shrink-0 rounded-xl sm:size-16" />
                 <div className="flex-1">
-                  <Skeleton className="h-5.5" style={{ width: `${width}%` }} />
+                  <Line className="w-32" />
+                  <Skeleton className="my-1.5 h-2 rounded-full" />
+                  <Line className="w-14 text-sm" />
                 </div>
               </div>
             ))}
