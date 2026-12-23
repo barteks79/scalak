@@ -13,7 +13,7 @@ const pages = [
 export function PanelNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Panel" className="mt-6 flex gap-5 border-b lg:gap-7">
+    <nav aria-label="Panel" className="mt-6 flex gap-5 border-b max-[22rem]:gap-3 lg:gap-7">
       {pages.map(({ href, name, Icon }) => (
         <Link
           key={href}
@@ -21,7 +21,7 @@ export function PanelNav() {
           aria-current={path === href ? "page" : undefined}
           className="-mb-px flex h-12 items-center gap-2 border-b-2 border-transparent font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:border-primary aria-[current]:text-foreground"
         >
-          <Icon aria-hidden className="size-4" />
+          <Icon aria-hidden className="size-4 max-[22rem]:hidden" />
           {name}
         </Link>
       ))}
