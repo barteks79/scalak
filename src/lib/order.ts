@@ -62,7 +62,11 @@ export type Details = Record<Detail, string>;
 
 /** Komunikat błędu albo null, gdy wartość jest poprawna. */
 export const check = (field: Detail, value: string) =>
-  value.length > 100 ? "Skróć do 100 znaków." : checks[field](value.trim());
+  value.length > 100
+    ? "Skróć do 100 znaków."
+    : /[\p{Cc}\p{Cs}]/u.test(value.trim())
+      ? "Usuń znaki specjalne."
+      : checks[field](value.trim());
 
 const addressDetails: Record<DeliveryId, Detail[]> = {
   kurier: ["street", "postcode", "city"],

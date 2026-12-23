@@ -60,8 +60,12 @@ Bazę w sieci wpisaną w `.env.production.local` przygotuje `pnpm db:setup:prod`
 Strona działa pod adresem [localhost:3000](http://localhost:3000), a podgląd bazy pod [localhost:54323](http://localhost:54323). Testy:
 
 ```bash
-pnpm test
+pnpm test                                    # zasady zamówień, oferty i statystyk
+pnpm exec playwright install chromium webkit # przeglądarki do testów E2E, tylko za pierwszym razem
+pnpm test:e2e                                # cała strona w Chromium i WebKit, czyli silniku Safari
 ```
+
+Testy E2E sprawdzają obie wersje zapisu i zabezpieczenia. Potrzebują działającego Supabase, ale tworzą w nim własne bazy (`scalak_e2e_…`), więc nie ruszają Twoich danych.
 
 Ceny i stany są w bazie, więc `pnpm build` też jej potrzebuje. Po zmianie `src/db/schema.ts` nową migrację tworzy `pnpm db:generate`.
 
