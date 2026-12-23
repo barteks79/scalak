@@ -28,6 +28,9 @@ const sales = {
 /** Daty przychodzą gotowe z serwera, bo przeglądarka może je zapisać trochę inaczej. */
 export type SalesPoint = { tick: string; title: string; current: number; previous: number };
 
+/** Czas rysowania i wymazywania linii w milisekundach. */
+const DRAW = 1000;
+
 /** Maska na linię poprzedniego okresu. Przesuwana w prawo wymazuje ją od lewej. */
 function Eraser({ mask }: { mask: RefObject<SVGRectElement | null> }) {
   const plot = usePlotArea();
@@ -49,7 +52,7 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
     const rect = mask.current;
     if (!erasing || !rect) return;
     // Animacja bez klatek służy za zegar, a maskę przesuwa atrybut, tak jak w Recharts.
-    const clock = rect.animate(null, { duration: 1500, easing: "ease" });
+    const clock = rect.animate(null, { duration: DRAW, easing: "ease" });
     clock.onfinish = () => setErasing(false);
     let frame = requestAnimationFrame(function step() {
       const progress = clock.effect?.getComputedTiming().progress ?? 1;
@@ -124,8 +127,16 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
             strokeOpacity={0.7}
             strokeWidth={1.5}
             strokeDasharray="5 4"
+            animationDuration={DRAW}
           />
-          <Area dataKey="current" type="monotone" fill="url(#sales-fill)" stroke="var(--color-current)" strokeWidth={2} />
+          <Area
+            dataKey="current"
+            type="monotone"
+            fill="url(#sales-fill)"
+            stroke="var(--color-current)"
+            strokeWidth={2}
+            animationDuration={DRAW}
+          />
         </AreaChart>
       </ChartContainer>
     </>
