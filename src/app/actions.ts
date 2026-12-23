@@ -1,29 +1,52 @@
 "use server";
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, max, sql } from "drizzle-orm";
 import { TransactionRollbackError } from "drizzle-orm/errors";
-import { updateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { cookies } from "next/headers";
 import { db } from "@/db";
 import { orders, stock } from "@/db/schema";
+import { readVisitor, savesToDatabase, writeVisitor } from "@/lib/demo";
 import { OFFER_TAG, readOffer } from "@/lib/offer";
-import { parseOrder, type OrderInput } from "@/lib/order";
-import { variantsOf, withOffer } from "@/lib/products";
+import { parseOrder, shortName, type OrderInput } from "@/lib/order";
+import { variantsOf, withOffer, type Offer } from "@/lib/products";
 import { getUser } from "@/lib/session";
+import { moveStock, OFFER_COOKIE, ORDERS_COOKIE } from "@/lib/visitor";
 
 /** Zwraca numer zamówienia, "changed", gdy nie zgadza się cena albo stan, lub null, gdy nikt nie jest zalogowany. */
-// shortcut: brak limitu zamówień na osobę, dodać przed prawdziwą sprzedażą.
+// shortcut: przy zapisie do bazy brak limitu zamówień na osobę, dodać przed prawdziwą sprzedażą.
 export async function placeOrder(input: OrderInput) {
   const user = await getUser();
   if (!user) return null;
-  const order = parseOrder(input, withOffer(await readOffer()).flatMap(variantsOf));
+  const offer = await readOffer();
+  const order = parseOrder(input, withOffer(offer).flatMap(variantsOf));
+  if (!savesToDatabase) {
+    if (order) return saveForVisitor({ ...order, userId: user.id }, offer);
+    refresh();
+    return "changed";
+  }
   const id = order && (await save({ ...order, userId: user.id }));
   // Także po odmowie: okno zamówienia pokazuje wtedy od razu aktualne ceny i stany.
   updateTag(OFFER_TAG);
   return id ?? "changed";
 }
 
+type NewOrder = NonNullable<ReturnType<typeof parseOrder>> & { userId: string };
+
+/** To samo co `save`, tylko w ciasteczkach gościa. Stan sprawdził już `parseOrder`. */
+async function saveForVisitor({ userId, name, delivery, payment, items }: NewOrder, offer: Offer) {
+  const visitor = await readVisitor();
+  const [{ last }] = await db.select({ last: max(orders.id) }).from(orders);
+  const id = Math.max(last ?? 0, ...visitor.orders.map((o) => o.id)) + 1;
+  const createdAt = Math.floor(Date.now() / 1000);
+  visitor.orders.push({ id, userId, createdAt, name: shortName(name), delivery, payment, status: "nowe", items });
+  Object.assign(visitor.offer, moveStock(offer, items, -1));
+  await writeVisitor(visitor);
+  return id;
+}
+
 /** Zdejmuje sztuki ze stanu i zapisuje zamówienie. Gdy choć jednej brakuje, nie zmienia niczego i zwraca null. */
-async function save(order: typeof orders.$inferInsert) {
+async function save(order: NewOrder) {
   try {
     return await db.transaction(async (tx) => {
       for (const { id, quantity } of order.items) {
@@ -41,4 +64,11 @@ async function save(order: typeof orders.$inferInsert) {
     if (error instanceof TransactionRollbackError) return null;
     throw error;
   }
+}
+
+/** Usuwa zmiany gościa, więc znowu widać dane z bazy. */
+export async function resetVisitor() {
+  const jar = await cookies();
+  jar.delete(ORDERS_COOKIE);
+  jar.delete(OFFER_COOKIE);
 }

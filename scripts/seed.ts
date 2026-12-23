@@ -1,6 +1,6 @@
 // Zakłada konta pokazowe, ofertę i przykładową historię zamówień. Można uruchamiać wiele razy. Uruchomienie: pnpm db:setup
 import { betterAuth } from "better-auth";
-import { eq, lte, min } from "drizzle-orm";
+import { eq, inArray, lte, min } from "drizzle-orm";
 import { db } from "../src/db/index.ts";
 import { orders, products, stock, user } from "../src/db/schema.ts";
 import { demoAccounts, type Role } from "../src/lib/accounts.ts";
@@ -81,4 +81,12 @@ if ((await db.$count(orders, lte(orders.id, DEMO_ORDERS))) === 0) {
     .values(history.map((order, i) => ({ ...order, id: DEMO_ORDERS - history.length + 1 + i })));
   console.log(`Przykładowe zamówienia: ${history.length}.`);
 }
+
+// Kilka z nich dostaje klient pokazowy, żeby jego profil nie był pusty.
+const { name, email } = demoAccounts.customer;
+const [customer] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+await db
+  .update(orders)
+  .set({ userId: customer.id, name })
+  .where(inArray(orders.id, [1, 12, 37, 80, 121].map((back) => DEMO_ORDERS - back)));
 await db.$client.end();

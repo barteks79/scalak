@@ -126,12 +126,13 @@ export const withOffer = (offer: Offer): Product[] =>
     return live ? { ...p, ...live, oldPrice: live.oldPrice ?? undefined } : { ...p, stock: {} };
   });
 
+export const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+
 export type OfferChange = Offer[string];
 /** Zmiana wpisana w panelu, gotowa do zapisu, albo null. Stany mogą dotyczyć tylko części kolorów. */
 export function parseOffer(productId: string, input: OfferChange): OfferChange | null {
   const product = catalogue.find((p) => p.id === productId);
   const { price, oldPrice, stock } = Object(input) as OfferChange;
-  const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
   if (!product || !whole(price, 1, MAX_PRICE)) return null;
   if (oldPrice !== null && !whole(oldPrice, price + 1, MAX_PRICE)) return null;
   const known = Object.entries(Object(stock) as Record<string, number>).every(

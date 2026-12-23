@@ -29,6 +29,7 @@ import {
 } from "@/lib/products";
 import { pl } from "@/lib/shop";
 import { cn } from "@/lib/utils";
+import { OFFER_COOKIE, unpackOffer } from "@/lib/visitor";
 
 const KEY = "koszyk";
 /** Zapas na wypadek, gdy przeglądarka blokuje localStorage. Koszyk żyje wtedy do odświeżenia strony. */
@@ -60,6 +61,12 @@ const subscribe = (listener: () => void) => {
   return () => removeEventListener("storage", listener);
 };
 
+const readOwnOffer = () =>
+  document.cookie
+    .split("; ")
+    .find((c) => c.startsWith(`${OFFER_COOKIE}=`))
+    ?.slice(OFFER_COOKIE.length + 1) ?? "";
+
 const CartContext = createContext<{
   /** Katalog z aktualnymi cenami i stanami. */
   products: Product[];
@@ -76,8 +83,18 @@ export function useCart() {
   return value;
 }
 
-export function CartProvider({ offer, children }: { offer: Offer; children: ReactNode }) {
-  const products = withOffer(offer);
+/** `visitorChanges` nakłada na wspólną ofertę zmiany z ciasteczka. Dzięki temu strona sklepu może być gotowa z góry. */
+export function CartProvider({
+  offer,
+  visitorChanges,
+  children,
+}: {
+  offer: Offer;
+  visitorChanges: boolean;
+  children: ReactNode;
+}) {
+  const own = useSyncExternalStore(subscribe, readOwnOffer, () => "");
+  const products = withOffer(visitorChanges ? { ...offer, ...unpackOffer(own) } : offer);
   const variants = products.flatMap(variantsOf);
   const cart = parse(useSyncExternalStore(subscribe, read, () => "{}"), variants);
   const [adds, setAdds] = useState(0);
