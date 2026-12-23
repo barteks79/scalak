@@ -29,23 +29,31 @@ Potrzebny jest działający Docker.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # i wpisz własny BETTER_AUTH_SECRET
-pnpm db:start                # lokalne Supabase
-pnpm db:setup                # migracje, konta, oferta i przykładowe zamówienia
+cp .env.example .env.development.local   # i wpisz własny BETTER_AUTH_SECRET
+pnpm db:start                            # lokalne Supabase
+pnpm db:setup                            # migracje, konta, oferta i przykładowe zamówienia
 pnpm dev
 ```
 
 ### Gdzie trafiają zmiany
 
-Decyduje o tym `DATABASE_WRITES` w `.env.local`:
+Decyduje o tym `DATABASE_WRITES`. Ustaw je w `.env.development.local`, a w `.env.production.local` pomiń:
 
-| | `DATABASE_WRITES=true` (lokalnie) | bez tego ustawienia (publiczna strona) |
+| | `DATABASE_WRITES=true` (`pnpm dev`) | bez tego ustawienia (publiczna strona) |
 |---|---|---|
 | Zamówienia, statusy, ceny i stany | zapisują się w bazie | zapisują się w ciasteczkach gościa na 30 dni |
 | Kto widzi zmiany | wszyscy | tylko ten gość, do kliknięcia „Przywróć dane początkowe” |
 | Daty zamówień | prawdziwe | przesunięte tak, żeby ostatnie było z ostatniej doby |
 
-W ciasteczkach mieści się kilkanaście zamówień, potem znikają najstarsze. Logowanie w obu wersjach zapisuje sesję w bazie. Po zmianie ustawienia trzeba ponownie uruchomić `pnpm dev` albo `pnpm build`.
+W ciasteczkach mieści się kilkanaście zamówień, potem znikają najstarsze. Logowanie w obu wersjach zapisuje sesję w bazie. Wersję publiczną można obejrzeć u siebie. Potrzebuje własnego pliku ze zmiennymi:
+
+```bash
+cp .env.example .env.production.local   # wpisz BETTER_AUTH_SECRET i usuń DATABASE_WRITES
+pnpm build
+pnpm start
+```
+
+Bazę w sieci wpisaną w `.env.production.local` przygotuje `pnpm db:setup:prod`. Pliku `.env.local` lepiej nie zakładać, bo Next wczytuje go w obu trybach.
 
 ### Adresy i testy
 
