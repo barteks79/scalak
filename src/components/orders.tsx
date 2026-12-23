@@ -1,4 +1,4 @@
-import { desc, type SQL } from "drizzle-orm";
+import { count, desc, type SQL } from "drizzle-orm";
 import Link from "next/link";
 import { Line } from "@/components/loading";
 import { StatusName, StatusSelect } from "@/components/order-status";
@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
+import { visibleOrders } from "@/lib/demo";
 import { deliveries, orderNumber, payments, paymentState, shortName } from "@/lib/order";
 import { formatPrice } from "@/lib/products";
 import { pl } from "@/lib/shop";
@@ -33,13 +34,15 @@ export async function Orders({
   empty: string;
   manage?: boolean;
 }) {
-  const all = await db.$count(orders, where);
+  const source = await visibleOrders();
+  const [{ all }] = await db.with(source).select({ all: count() }).from(orders).where(where);
   if (all === 0) return <p className="mt-6 rounded-xl border bg-muted p-8 text-2xl font-medium">{pl(empty)}</p>;
 
   const pages = Math.ceil(all / PAGE);
   const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), pages);
   // Bez e-maila, telefonu i adresu: hasła do kont pokazowych są jawne, więc tę listę może obejrzeć każdy.
   const shown = await db
+    .with(source)
     .select({
       id: orders.id,
       createdAt: orders.createdAt,

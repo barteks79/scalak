@@ -10,6 +10,7 @@ import { SalesChart } from "@/components/sales-chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { orders, stock } from "@/db/schema";
+import { visibleOrders } from "@/lib/demo";
 import { readOffer } from "@/lib/offer";
 import { OPEN, orderNumber } from "@/lib/order";
 import { catalogue, categories, formatPrice, isLow, plural, variantsOf, withOffer } from "@/lib/products";
@@ -20,11 +21,13 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Panel admina" };
 
+type Source = Awaited<ReturnType<typeof visibleOrders>>;
 const today = sql`(now() at time zone 'Europe/Warsaw')::date`;
 
 /** Dwa okresy dzień po dniu, także dni bez sprzedaży. Dzień zaczyna się o północy w Polsce. */
-const salesByDay = (range: Range) =>
+const salesByDay = (source: Source, range: Range) =>
   db.execute<Day>(sql`
+    with orders as (${source._.sql})
     select to_char(day, 'YYYY-MM-DD') as day,
            count(${orders.id})::int as orders,
            coalesce(sum(${orders.total}), 0)::int as revenue
@@ -35,8 +38,9 @@ const salesByDay = (range: Range) =>
     group by day order by day`);
 
 /** Sprzedaż produktów bez dostawy. Kolory liczą się razem. */
-const salesByProduct = (range: Range) =>
+const salesByProduct = (source: Source, range: Range) =>
   db.execute<{ id: string; pieces: number; revenue: number }>(sql`
+    with orders as (${source._.sql})
     select ${stock.productId} as id,
            sum((item ->> 'quantity')::int)::int as pieces,
            sum((item ->> 'quantity')::int * (item ->> 'price')::int)::int as revenue
@@ -60,10 +64,16 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
   const asked = Number((await searchParams).dni);
   const range: Range = asked in ranges ? (asked as Range) : 30;
 
+  const source = await visibleOrders();
   const [days, sold, open, offer] = await Promise.all([
-    salesByDay(range),
-    salesByProduct(range),
-    db.select({ status: orders.status, n: count() }).from(orders).where(inArray(orders.status, OPEN)).groupBy(orders.status),
+    salesByDay(source, range),
+    salesByProduct(source, range),
+    db
+      .with(source)
+      .select({ status: orders.status, n: count() })
+      .from(orders)
+      .where(inArray(orders.status, OPEN))
+      .groupBy(orders.status),
     readOffer(),
   ]);
   const { now, before, bars } = summarize(days, range);

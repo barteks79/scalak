@@ -8,6 +8,7 @@ import { Orders, OrdersSkeleton } from "@/components/orders";
 import { SignOut } from "@/components/sign-out";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VisitorNote } from "@/components/visitor-note";
 import { orders } from "@/db/schema";
 import { roles } from "@/lib/accounts";
 import { getUser } from "@/lib/session";
@@ -48,6 +49,7 @@ async function Profile({ searchParams }: Pick<PageProps<"/profil">, "searchParam
         </div>
       </div>
       <h2 className="mt-12 text-2xl lg:text-3xl">Twoje zamówienia</h2>
+      <VisitorNote />
       <Orders
         where={eq(orders.userId, user.id)}
         page={(await searchParams).strona}
@@ -69,6 +71,7 @@ function ProfileSkeleton() {
         <Skeleton className="h-12 w-36 rounded-full" />
       </div>
       <Line className="mt-12 w-56 text-2xl lg:text-3xl" />
+      <VisitorNote />
       <OrdersSkeleton rows={3} />
     </Loading>
   );

@@ -9,6 +9,7 @@ import { Pills, PillsSkeleton } from "@/components/pills";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
+import { visibleOrders } from "@/lib/demo";
 import { statuses, type OrderStatus } from "@/lib/order";
 import { requireAdmin } from "@/lib/session";
 
@@ -39,7 +40,12 @@ async function ManageOrders({ searchParams }: Pick<PageProps<"/panel/zamowienia"
   const query = String(params.szukaj ?? "").trim().slice(0, 100);
   const found = query ? matching(query) : undefined;
 
-  const counts = await db.select({ status: orders.status, n: count() }).from(orders).where(found).groupBy(orders.status);
+  const counts = await db
+    .with(await visibleOrders())
+    .select({ status: orders.status, n: count() })
+    .from(orders)
+    .where(found)
+    .groupBy(orders.status);
   const href = (to: { status?: string; page?: number }) => {
     const search = new URLSearchParams();
     if (to.status) search.set("status", to.status);
