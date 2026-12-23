@@ -58,6 +58,7 @@ test("koszyk z przeglądarki jest czyszczony ze śmieci i przycinany do stanu ma
 test("pola przyjmują zwykłe polskie zapisy", () => {
   for (const phone of ["500100200", "500 100 200", "+48 500-100-200"]) assert.equal(check("phone", phone), null, phone);
   for (const phone of ["12345", "abc", "5001002001"]) assert.ok(check("phone", phone), phone);
+  for (const name of ["Jan\0 Kowalski", "Jan Kowal\nski", "Jan \ud83d"]) assert.ok(check("name", name), JSON.stringify(name));
   for (const street of ["Długa 5", "ul. 3 Maja 12/4", "Łąki 7a"]) assert.equal(check("street", street), null, street);
   for (const [field, value] of [["name", "Jan"], ["email", "jan@"], ["street", "Długa"], ["postcode", "00000"], ["city", "  "], ["locker", "1"]]) {
     assert.ok(check(field, value), field);

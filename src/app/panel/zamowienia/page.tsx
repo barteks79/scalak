@@ -37,7 +37,8 @@ async function ManageOrders({ searchParams }: Pick<PageProps<"/panel/zamowienia"
   await requireAdmin();
   const params = await searchParams;
   const status = Object.hasOwn(statuses, String(params.status)) ? (params.status as OrderStatus) : undefined;
-  const query = String(params.szukaj ?? "").trim().slice(0, 100);
+  // Postgres nie przyjmuje znaku zerowego.
+  const query = String(params.szukaj ?? "").replaceAll("\0", "").trim().slice(0, 100);
   const found = query ? matching(query) : undefined;
 
   const counts = await db
