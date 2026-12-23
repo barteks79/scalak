@@ -1,5 +1,6 @@
-import { bigint, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import type { DeliveryId, OrderLine, PaymentId } from "../lib/order.ts";
+import { sql } from "drizzle-orm";
+import { bigint, check, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { DeliveryId, OrderLine, OrderStatus, PaymentId } from "../lib/order.ts";
 import { user } from "./auth-schema.ts";
 
 export * from "./auth-schema.ts";
@@ -22,6 +23,33 @@ export const orders = pgTable.withRLS(
     items: jsonb("items").$type<OrderLine[]>().notNull(),
     /** W złotych, razem z dostawą. Wszystkie ceny w sklepie są całkowite. */
     total: integer("total").notNull(),
+    status: text("status").$type<OrderStatus>().default("nowe").notNull(),
   },
   (table) => [index("orders_user_id_idx").on(table.userId)],
+);
+
+/** Tylko to, co zmienia się w panelu. Nazwy, kolory i dopasowanie do modeli są w `src/lib/products.ts`. */
+export const products = pgTable.withRLS(
+  "products",
+  {
+    id: text("id").primaryKey(),
+    price: integer("price").notNull(),
+    oldPrice: integer("old_price"),
+  },
+  (table) => [
+    check("products_price_check", sql`${table.price} > 0`),
+    check("products_old_price_check", sql`${table.oldPrice} > ${table.price}`),
+  ],
+);
+
+export const stock = pgTable.withRLS(
+  "stock",
+  {
+    variantId: text("variant_id").primaryKey(),
+    productId: text("product_id")
+      .references(() => products.id, { onDelete: "cascade" })
+      .notNull(),
+    quantity: integer("quantity").notNull(),
+  },
+  (table) => [index("stock_product_id_idx").on(table.productId), check("stock_quantity_check", sql`${table.quantity} >= 0`)],
 );

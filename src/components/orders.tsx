@@ -1,19 +1,40 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, type SQL } from "drizzle-orm";
+import Link from "next/link";
+import { StatusName, StatusSelect } from "@/components/order-status";
+import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
-import { deliveries, orderNumber, payments, shortName } from "@/lib/order";
+import { deliveries, orderNumber, payments, paymentState, shortName } from "@/lib/order";
 import { formatPrice } from "@/lib/products";
 import { pl } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
+const PAGE = 20;
 const date = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
+const states = { "Do zapłaty": "bg-secondary", Opłacone: "bg-green-700 text-white" } as Record<string, string>;
 
-/** Ostatnie zamówienia jednej osoby (`of` to jej id) albo wszystkich. */
-export async function Orders({ of }: { of: string }) {
-  const everyone = of === "everyone";
+/** Zamówienia od najnowszych. `manage` to widok admina: pokazuje klientów i pozwala zmieniać status. */
+export async function Orders({
+  where,
+  page,
+  href,
+  empty,
+  manage = false,
+}: {
+  where?: SQL;
+  /** Numer strony prosto z adresu. */
+  page: unknown;
+  href: (page: number) => string;
+  empty: string;
+  manage?: boolean;
+}) {
+  const all = await db.$count(orders, where);
+  if (all === 0) return <p className="mt-6 rounded-xl border bg-muted p-8 text-2xl font-medium">{pl(empty)}</p>;
+
+  const pages = Math.ceil(all / PAGE);
+  const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), pages);
   // Bez e-maila, telefonu i adresu: hasła do kont pokazowych są jawne, więc tę listę może obejrzeć każdy.
-  // shortcut: tylko 50 ostatnich zamówień, dodać stronicowanie, gdy będzie ich więcej.
-  const recent = await db
+  const shown = await db
     .select({
       id: orders.id,
       createdAt: orders.createdAt,
@@ -22,65 +43,92 @@ export async function Orders({ of }: { of: string }) {
       delivery: orders.delivery,
       payment: orders.payment,
       total: orders.total,
+      status: orders.status,
     })
     .from(orders)
-    .where(everyone ? undefined : eq(orders.userId, of))
+    .where(where)
     .orderBy(desc(orders.id))
-    .limit(50);
+    .limit(PAGE)
+    .offset((current - 1) * PAGE);
 
-  return recent.length === 0 ? (
-    <p className="mt-8 rounded-xl border bg-muted p-8 text-2xl font-medium">
-      Nie ma jeszcze zamówień. Złóż pierwsze w&nbsp;sklepie.
-    </p>
-  ) : (
-    <div role="region" aria-label="Lista zamówień" tabIndex={0} className="mt-8 overflow-x-auto rounded-xl border">
-      <table className="w-full min-w-4xl text-left [&_td]:px-4 [&_td]:py-4 [&_td]:align-top [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
-        <thead className="bg-muted text-sm text-muted-foreground">
-          <tr>
-            <th scope="col">Numer</th>
-            {everyone && <th scope="col">Klient</th>}
-            <th scope="col">Produkty</th>
-            <th scope="col">Dostawa</th>
-            <th scope="col">Płatność</th>
-            <th scope="col" className="text-right">
-              Kwota
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {recent.map((o) => (
-            <tr key={o.id}>
-              <th scope="row" className="align-top whitespace-nowrap">
-                {orderNumber(o.id)}
-                <span className="block text-sm font-normal text-muted-foreground">{date.format(o.createdAt)}</span>
+  return (
+    <>
+      <div role="region" aria-label="Lista zamówień" tabIndex={0} className="mt-6 overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-5xl text-left [&_td]:px-4 [&_td]:py-4 [&_td]:align-top [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
+          <thead className="bg-muted text-sm text-muted-foreground">
+            <tr>
+              <th scope="col">Numer</th>
+              <th scope="col">Status</th>
+              {manage && <th scope="col">Klient</th>}
+              <th scope="col">Produkty</th>
+              <th scope="col">Dostawa</th>
+              <th scope="col">Płatność</th>
+              <th scope="col" className="text-right">
+                Kwota
               </th>
-              {everyone && <td className="whitespace-nowrap">{shortName(o.name)}</td>}
-              <td>
-                <ul>
-                  {o.items.map((l) => (
-                    <li key={l.id}>
-                      {l.quantity} × {pl(l.name)}
-                    </li>
-                  ))}
-                </ul>
-              </td>
-              <td>{deliveries[o.delivery].name}</td>
-              <td>
-                {payments[o.payment].name}
-                <span
-                  className={cn(
-                    "mt-1 block w-fit rounded-full px-2.5 py-0.5 text-sm",
-                    o.payment === "pobranie" ? "bg-secondary" : "bg-green-700 text-white",
-                  )}
-                >
-                  {o.payment === "pobranie" ? "Do zapłaty" : "Opłacone"}
-                </span>
-              </td>
-              <td className="text-right font-medium whitespace-nowrap">{formatPrice(o.total)}</td>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y">
+            {shown.map((o) => {
+              const state = paymentState(o.payment, o.status);
+              return (
+                <tr key={o.id}>
+                  <th scope="row" className="align-top whitespace-nowrap">
+                    {orderNumber(o.id)}
+                    <span className="block text-sm font-normal text-muted-foreground">{date.format(o.createdAt)}</span>
+                  </th>
+                  <td>
+                    {manage ? (
+                      <StatusSelect id={o.id} status={o.status} delivery={o.delivery} />
+                    ) : (
+                      <StatusName status={o.status} />
+                    )}
+                  </td>
+                  {manage && <td className="whitespace-nowrap">{shortName(o.name)}</td>}
+                  <td>
+                    <ul>
+                      {o.items.map((l) => (
+                        <li key={l.id}>
+                          {l.quantity} × {pl(l.name)}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                  <td className="whitespace-nowrap">{deliveries[o.delivery].name}</td>
+                  <td className="whitespace-nowrap">
+                    {payments[o.payment].name}
+                    <span className={cn("mt-1 block w-fit rounded-full px-2.5 py-0.5 text-sm", states[state] ?? "bg-muted")}>
+                      {state}
+                    </span>
+                  </td>
+                  <td className="text-right font-medium whitespace-nowrap">{formatPrice(o.total)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && (
+        <nav aria-label="Strony" className="mt-5 flex items-center justify-between gap-4">
+          <p className="text-muted-foreground">
+            Strona {current} z&nbsp;{pages}
+          </p>
+          <div className="flex gap-2">
+            {[
+              { to: current - 1, name: "Nowsze" },
+              { to: current + 1, name: "Starsze" },
+            ].map(
+              ({ to, name }) =>
+                to >= 1 &&
+                to <= pages && (
+                  <Link key={name} href={href(to)} className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4 text-base")}>
+                    {name}
+                  </Link>
+                ),
+            )}
+          </div>
+        </nav>
+      )}
+    </>
   );
 }

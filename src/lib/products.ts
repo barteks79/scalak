@@ -1,4 +1,4 @@
-// Przykładowy asortyment, ceny i stany magazynowe.
+// Przykładowy asortyment. Aktualne ceny i stany są w bazie, a tutaj tylko te na start.
 export type FamilyId = "iphone" | "ipad" | "macbook";
 export type Port = "usbc" | "lightning" | "magsafe";
 export type Model = { id: string; name: string; family: FamilyId; ports: Port[] };
@@ -44,8 +44,8 @@ export type Product = {
   price: number;
   /** Cena sprzed obniżki. Jest tylko przy przecenionych produktach. */
   oldPrice?: number;
-  /** Sztuki w każdym kolorze. shortcut: jedna liczba na kolory, rozdzielić przy prawdziwym magazynie. */
-  stock: number;
+  /** Sztuki według id wariantu. */
+  stock: Record<string, number>;
   category: CategoryId;
   /** Pierwszy kolor jest domyślny. */
   colors?: Color[];
@@ -57,7 +57,8 @@ const family = (...f: FamilyId[]) => (m: Model) => f.includes(m.family);
 const only = (...ids: string[]) => (m: Model) => ids.includes(m.id);
 const any = () => true;
 
-export const products: Product[] = [
+/** `stock` to tutaj liczba sztuk w każdym kolorze. */
+const start: (Omit<Product, "stock"> & { stock: number })[] = [
   { id: "kabel-usbc-1m", name: "Przewód USB-C, 60 W", spec: "1 m, w oplocie", price: 99, stock: 42, category: "przewody", fits: port("usbc") },
   {
     id: "etui-silikon", name: "Etui silikonowe", spec: "iPhone 13–17, z MagSafe", price: 199, oldPrice: 249, stock: 18, category: "pokrowce", fits: family("iphone"),
@@ -94,15 +95,52 @@ export const products: Product[] = [
   { id: "sluchawki-lightning", name: "EarPods Lightning", spec: "Przewodowe, białe", price: 99, stock: 0, category: "sluchawki", fits: port("lightning") },
 ];
 
+const variantId = (productId: string, color?: Color) => (color ? `${productId}-${color.id}` : productId);
+
 /** To, co trafia do koszyka: produkt w konkretnym kolorze. */
-export const variant = (product: Product, color?: Color) => ({
-  id: color ? `${product.id}-${color.id}` : product.id,
-  name: color ? `${product.name}, ${color.name}` : product.name,
-  product,
-  color,
-});
+export const variant = (product: Product, color?: Color) => {
+  const id = variantId(product.id, color);
+  return {
+    id,
+    name: color ? `${product.name}, ${color.name}` : product.name,
+    product,
+    color,
+    stock: product.stock[id] ?? 0,
+  };
+};
 export type Variant = ReturnType<typeof variant>;
-export const variants = products.flatMap((p) => p.colors?.map((c) => variant(p, c)) ?? [variant(p)]);
+export const variantsOf = (p: Product) => p.colors?.map((c) => variant(p, c)) ?? [variant(p)];
+
+/** Katalog z cenami i stanami na start. Sklep i serwer używają `withOffer`. */
+export const catalogue: Product[] = start.map((p) => ({
+  ...p,
+  stock: Object.fromEntries((p.colors ?? [undefined]).map((c) => [variantId(p.id, c), p.stock])),
+}));
+
+/** Ceny i stany z bazy według id produktu. */
+export type Offer = Record<string, { price: number; oldPrice: number | null; stock: Record<string, number> }>;
+/** Produktu, którego nie ma w bazie, nie da się kupić. */
+export const withOffer = (offer: Offer): Product[] =>
+  catalogue.map((p) => {
+    const live = offer[p.id];
+    return live ? { ...p, ...live, oldPrice: live.oldPrice ?? undefined } : { ...p, stock: {} };
+  });
+
+export type OfferChange = Offer[string];
+/** Zmiana wpisana w panelu, gotowa do zapisu, albo null. Stany mogą dotyczyć tylko części kolorów. */
+export function parseOffer(productId: string, input: OfferChange): OfferChange | null {
+  const product = catalogue.find((p) => p.id === productId);
+  const { price, oldPrice, stock } = Object(input) as OfferChange;
+  const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+  if (!product || !whole(price, 1, MAX_PRICE)) return null;
+  if (oldPrice !== null && !whole(oldPrice, price + 1, MAX_PRICE)) return null;
+  const known = Object.entries(Object(stock) as Record<string, number>).every(
+    ([id, n]) => Object.hasOwn(product.stock, id) && whole(n, 0, MAX_STOCK),
+  );
+  return known ? { price, oldPrice, stock: { ...stock } } : null;
+}
+export const MAX_PRICE = 20_000;
+export const MAX_STOCK = 999;
 
 /** Zdjęcia pochodzą ze sklepu Apple i należą do Apple. Informacja o tym jest też w stopce i README. */
 export const photo = (v: Pick<Variant, "id">) => `/akcesoria/produkty/${v.id}.webp`;
@@ -132,7 +170,10 @@ export const PROMO = "promocje";
 /** W dół, żeby plakietka nigdy nie obiecywała większej obniżki niż prawdziwa. */
 export const discount = (p: Product) => (p.oldPrice ? Math.floor(((p.oldPrice - p.price) * 100) / p.oldPrice) : 0);
 
+export const isAvailable = (p: Product) => variantsOf(p).some((v) => v.stock > 0);
+
 export function findProducts(
+  products: Product[],
   device: string | null,
   category: string | null,
   sort: string | null,
@@ -144,17 +185,17 @@ export function findProducts(
     (p) =>
       matches(p, device) &&
       (category === PROMO ? discount(p) > 0 : !known || p.category === category) &&
-      (!onlyAvailable || p.stock > 0) &&
+      (!onlyAvailable || isAvailable(p)) &&
       mentions(p, query),
   );
   if (sort === "najtansze") found.sort((a, b) => a.price - b.price);
   if (sort === "najdrozsze") found.sort((a, b) => b.price - a.price);
   // Niedostępne zawsze na końcu. Sortowanie jest stabilne, więc kolejność wybrana wyżej zostaje w obu grupach.
-  return found.sort((a, b) => Number(a.stock === 0) - Number(b.stock === 0));
+  return found.sort((a, b) => Number(isAvailable(b)) - Number(isAvailable(a)));
 }
 
 const LOW_STOCK = 5;
-export const isLow = (p: Product) => p.stock <= LOW_STOCK;
+export const isLow = (v: Variant) => v.stock <= LOW_STOCK;
 
 const portNames: Record<Port, string> = { usbc: "USB-C", lightning: "Lightning", magsafe: "MagSafe 3" };
 export const portHint = (m: Model) =>
@@ -165,7 +206,8 @@ export const portHint = (m: Model) =>
 const money = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 0 });
 export const formatPrice = (value: number) => money.format(value);
 
-export function countLabel(n: number) {
-  const few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
-  return `${n} ${n === 1 ? "produkt" : few ? "produkty" : "produktów"}`;
+export function plural(n: number, one: string, few: string, many: string) {
+  const isFew = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return n === 1 ? one : isFew ? few : many;
 }
+export const countLabel = (n: number) => `${n} ${plural(n, "produkt", "produkty", "produktów")}`;

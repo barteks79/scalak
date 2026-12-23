@@ -3,6 +3,7 @@ import { Onest } from "next/font/google";
 import { CartProvider } from "@/components/cart";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { getOffer } from "@/lib/offer";
 import "./globals.css";
 
 const onest = Onest({
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pl" className={`${onest.variable} antialiased`}>
       <body className="flex min-h-svh flex-col">
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Przejdź do treści
         </a>
-        <CartProvider>
+        <CartProvider offer={await getOffer()}>
           <Header />
           <main id="tresc" className="flex-1">
             {children}
