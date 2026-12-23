@@ -11,8 +11,9 @@ Strona serwisu sprzętu Apple ze sklepem z akcesoriami. To projekt koncepcyjny: 
 - **Hero, w którym telefon się naprawia.** Przy przewijaniu na płótnie zmieniają się 84 klatki wyrenderowane w Blenderze, a tło z kropek przechodzi z szarego w niebieskie. Przy włączonym ograniczeniu ruchu animacji nie ma.
 - **Etapy naprawy** podświetlane w trakcie przewijania.
 - **Katalog akcesoriów** z filtrem po modelu urządzenia, kategoriami, promocjami, sortowaniem i wyszukiwarką, która pomija polskie znaki.
-- **Koszyk**, który pilnuje stanu magazynowego. Działa tylko w pamięci przeglądarki i nie wysyła zamówień.
-- **Panel admina** pod `/panel`. Nie ma rejestracji, jest jedno konto pokazowe, a strona logowania ma jego dane już wpisane.
+- **Koszyk**, który pilnuje stanu magazynowego i przetrwa odświeżenie strony.
+- **Zamówienie w czterech etapach**: dane, dostawa, płatność i potwierdzenie. Płatność jest udawana, a zamówienie zapisuje się w bazie. Serwer liczy kwotę sam i odrzuca zamówienie, w którym coś się nie zgadza.
+- **Panel admina** pod `/panel` z listą zamówień. Nie ma rejestracji, jest jedno konto pokazowe, a strona logowania ma jego dane już wpisane.
 
 ![Sekcja z czterema etapami naprawy](docs/etapy.webp)
 

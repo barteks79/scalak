@@ -1,13 +1,13 @@
 "use client";
 
-import { CheckIcon, MinusIcon, PlusIcon, ShoppingBagIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, ShoppingBagIcon } from "lucide-react";
 import Image from "next/image";
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Checkout } from "@/components/checkout";
 import { Price } from "@/components/price";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -16,13 +16,47 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { blues } from "@/lib/dots";
+import { cleanCart, type Cart } from "@/lib/order";
 import { countLabel, formatPrice, photo, variants } from "@/lib/products";
 import { pl } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
-/** Klucz to id wariantu, czyli produktu w konkretnym kolorze. */
-type Cart = Record<string, number>;
-const CartContext = createContext<{ cart: Cart; change: (id: string, by: number) => void; adds: number } | null>(null);
+const KEY = "koszyk";
+/** Zapas na wypadek, gdy przeglądarka blokuje localStorage. Koszyk żyje wtedy do odświeżenia strony. */
+let memory = "{}";
+const read = () => {
+  try {
+    return localStorage.getItem(KEY) ?? "{}";
+  } catch {
+    return memory;
+  }
+};
+const parse = (json: string) => {
+  try {
+    return cleanCart(JSON.parse(json));
+  } catch {
+    return {};
+  }
+};
+/** Zdarzenie "storage" przeglądarka wysyła tylko do innych kart, więc tę powiadamiamy sami. */
+const write = (cart: Cart) => {
+  memory = JSON.stringify(cart);
+  try {
+    localStorage.setItem(KEY, memory);
+  } catch {}
+  dispatchEvent(new Event("storage"));
+};
+const subscribe = (listener: () => void) => {
+  addEventListener("storage", listener);
+  return () => removeEventListener("storage", listener);
+};
+
+const CartContext = createContext<{
+  cart: Cart;
+  change: (id: string, by: number) => void;
+  clear: () => void;
+  adds: number;
+} | null>(null);
 
 export function useCart() {
   const value = use(CartContext);
@@ -30,16 +64,15 @@ export function useCart() {
   return value;
 }
 
-// shortcut: koszyk żyje w pamięci i znika po odświeżeniu, zapisać go przy podłączaniu zamówień.
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<Cart>({});
+  const cart = parse(useSyncExternalStore(subscribe, read, () => "{}"));
   const [adds, setAdds] = useState(0);
   const change = (id: string, by: number) => {
-    const stock = variants.find((v) => v.id === id)?.product.stock ?? 0;
-    setCart((c) => ({ ...c, [id]: Math.min(stock, Math.max(0, (c[id] ?? 0) + by)) }));
+    const now = parse(read());
+    write(cleanCart({ ...now, [id]: (now[id] ?? 0) + by }));
     if (by > 0) setAdds((n) => n + 1);
   };
-  return <CartContext value={{ cart, change, adds }}>{children}</CartContext>;
+  return <CartContext value={{ cart, change, clear: () => write({}), adds }}>{children}</CartContext>;
 }
 
 /** Fala kwadracików jak w tle strony głównej, tylko drobniejsza. Rozchodzi się raz od krawędzi przycisku. */
@@ -129,99 +162,86 @@ function RollingCount({ value }: { value: number }) {
 }
 
 export function CartButton() {
-  const { cart, change, adds } = useCart();
+  const { cart, change, clear, adds } = useCart();
   const lines = variants.filter((v) => cart[v.id] > 0);
   const count = lines.reduce((sum, v) => sum + cart[v.id], 0);
   const total = lines.reduce((sum, v) => sum + cart[v.id] * v.product.price, 0);
 
-  // Kwota złożonego zamówienia. Koszyk jest już wtedy pusty, a panel pokazuje potwierdzenie.
-  const [ordered, setOrdered] = useState<number | null>(null);
-  // shortcut: zamówienie nigdzie nie trafia, podłączyć adres, dostawę i płatność w pełnym sklepie.
-  const order = () => {
-    setOrdered(total);
-    for (const v of lines) change(v.id, -cart[v.id]);
-  };
+  // Dialog otwiera się dopiero po zamknięciu panelu ("leaving"), żeby nie walczyły o fokus klawiatury.
+  const [view, setView] = useState<"cart" | "leaving" | "checkout" | null>(null);
 
   return (
-    <Sheet onOpenChangeComplete={(open) => !open && setOrdered(null)}>
-      <SheetTrigger
-        render={
-          <Button
-            size="xl"
-            className="relative h-11 rounded-lg bg-foreground px-3.5 text-[0.9375rem] hover:bg-foreground/85 md:h-10"
-          />
-        }
+    <>
+      <Sheet
+        open={view === "cart"}
+        onOpenChange={(open) => setView(open ? "cart" : null)}
+        onOpenChangeComplete={(open) => !open && setView((v) => (v === "leaving" ? "checkout" : v))}
       >
-        {/* Nowy klucz odtwarza falę od początku przy każdym dodaniu. */}
-        {adds > 0 && <DotWave key={adds} />}
-        <ShoppingBagIcon aria-hidden />
-        <span className="max-sm:sr-only">Koszyk</span>
-        <RollingCount value={count} />
-        <span className="sr-only" aria-live="polite">
-          {countLabel(count)} w koszyku
-        </span>
-      </SheetTrigger>
-      <SheetContent className="text-base data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader className="p-6 pb-0">
-          <SheetTitle className="text-2xl">Koszyk</SheetTitle>
-          <SheetDescription className="text-base">
-            {ordered !== null ? "Zamówienie złożone" : count === 0 ? "Nic tu jeszcze nie ma." : countLabel(count)}
-          </SheetDescription>
-        </SheetHeader>
-        {ordered !== null && (
-          <div className="px-6 pt-6">
-            <span className="grid size-14 place-items-center rounded-full bg-green-600 text-white">
-              <CheckIcon aria-hidden strokeWidth={2.5} className="size-7" />
-            </span>
-            <p className="mt-5 text-2xl font-medium">Dziękujemy za zamówienie</p>
-            <p className="mt-2 text-muted-foreground">Razem {formatPrice(ordered)}</p>
-          </div>
-        )}
-        <ul className="flex-1 overflow-y-auto px-6">
-          {lines.map((v) => (
-            <li key={v.id} className="flex items-center gap-4 border-b py-4">
-              <Image src={photo(v)} alt="" width={72} height={72} className="rounded-lg bg-tile" />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{pl(v.product.name)}</p>
-                {v.color && <p className="text-muted-foreground">Kolor: {v.color.name}</p>}
-                <p className="text-muted-foreground">
-                  <Price product={v.product} />
+        <SheetTrigger
+          render={
+            <Button
+              size="xl"
+              className="relative h-11 rounded-lg bg-foreground px-3.5 text-[0.9375rem] hover:bg-foreground/85 md:h-10"
+            />
+          }
+        >
+          {/* Nowy klucz odtwarza falę od początku przy każdym dodaniu. */}
+          {adds > 0 && <DotWave key={adds} />}
+          <ShoppingBagIcon aria-hidden />
+          <span className="max-sm:sr-only">Koszyk</span>
+          <RollingCount value={count} />
+          <span className="sr-only" aria-live="polite">
+            {countLabel(count)} w koszyku
+          </span>
+        </SheetTrigger>
+        <SheetContent className="text-base data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+          <SheetHeader className="p-6 pb-0">
+            <SheetTitle className="text-2xl">Koszyk</SheetTitle>
+            <SheetDescription className="text-base">
+              {count === 0 ? "Nic tu jeszcze nie ma." : countLabel(count)}
+            </SheetDescription>
+          </SheetHeader>
+          <ul className="flex-1 overflow-y-auto px-6">
+            {lines.map((v) => (
+              <li key={v.id} className="flex items-center gap-4 border-b py-4">
+                <Image src={photo(v)} alt="" width={72} height={72} className="rounded-lg bg-tile" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{pl(v.product.name)}</p>
+                  {v.color && <p className="text-muted-foreground">Kolor: {v.color.name}</p>}
+                  <p className="text-muted-foreground">
+                    <Price product={v.product} />
+                  </p>
+                </div>
+                <div className="flex items-center">
+                  <Button variant="ghost" className="size-11" aria-label={`Usuń sztukę: ${v.name}`} onClick={() => change(v.id, -1)}>
+                    <MinusIcon />
+                  </Button>
+                  <span className="w-6 text-center">{cart[v.id]}</span>
+                  <Button variant="ghost" className="size-11" aria-label={`Dodaj sztukę: ${v.name}`} disabled={cart[v.id] >= v.product.stock} onClick={() => change(v.id, 1)}>
+                    <PlusIcon />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <SheetFooter className="gap-4 p-6">
+            {count > 0 && (
+              <>
+                <p className="flex items-baseline justify-between text-xl font-semibold">
+                  Razem <span>{formatPrice(total)}</span>
                 </p>
-              </div>
-              <div className="flex items-center">
-                <Button variant="ghost" className="size-11" aria-label={`Usuń sztukę: ${v.name}`} onClick={() => change(v.id, -1)}>
-                  <MinusIcon />
+                <Button size="xl" onClick={() => setView("leaving")}>
+                  Zamawiam
                 </Button>
-                <span className="w-6 text-center">{cart[v.id]}</span>
-                <Button variant="ghost" className="size-11" aria-label={`Dodaj sztukę: ${v.name}`} disabled={cart[v.id] >= v.product.stock} onClick={() => change(v.id, 1)}>
-                  <PlusIcon />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <SheetFooter className="gap-4 p-6">
-          {count > 0 && (
-            <>
-              <p className="flex items-baseline justify-between text-xl font-semibold">
-                Razem <span>{formatPrice(total)}</span>
-              </p>
-              <Button size="xl" onClick={order}>
-                Zamawiam
-              </Button>
-            </>
-          )}
-          {ordered !== null && (
-            // Przycisk „Zamawiam” znika, więc fokus klawiatury przechodzi tutaj.
-            <SheetClose render={<Button size="xl" variant="outline" autoFocus />}>Wróć do zakupów</SheetClose>
-          )}
-          <p className="text-sm text-muted-foreground">
-            {ordered !== null
-              ? "Wersja pokazowa: nic nie zostało zamówione."
-              : "Wersja pokazowa: zamówienie nie zostanie wysłane."}
-          </p>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+              </>
+            )}
+            <p className="text-sm text-muted-foreground">
+              Wersja pokazowa: płatność jest udawana, a&nbsp;paczka nie zostanie wysłana.
+            </p>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+      <Checkout cart={cart} open={view === "checkout"} onClose={() => setView(null)} onOrdered={clear} />
+    </>
   );
 }
