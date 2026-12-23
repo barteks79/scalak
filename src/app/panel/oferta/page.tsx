@@ -39,7 +39,7 @@ async function OfferTable({ searchParams }: Pick<PageProps<"/panel/oferta">, "se
       {onlyLow && low.length === 0 ? (
         <p className="mt-6 rounded-xl border bg-muted p-8 text-2xl font-medium">Niczego nie brakuje.</p>
       ) : (
-        <div role="region" aria-label="Lista produktów" tabIndex={0} className="mt-6 overflow-x-auto rounded-xl border">
+        <div role="region" aria-label="Lista produktów" tabIndex={0} className="relative mt-6 overflow-x-auto rounded-xl border">
           <table className="w-full min-w-3xl text-left [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
             <thead className="bg-muted text-sm text-muted-foreground">
               <tr>
