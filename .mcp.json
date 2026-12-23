@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "drizzle": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "--no-install",
+        "dotenv",
+        "-e",
+        ".env.development.local",
+        "--",
+        "drizzle-kit",
+        "mcp"
+      ],
+      "env": {}
+    }
+  }
+}
