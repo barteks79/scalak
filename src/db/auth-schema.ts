@@ -1,4 +1,4 @@
-// Tabele Better Auth wygenerowane przez `pnpm dlx auth generate`, dopisane jest tylko withRLS.
+// Tabele Better Auth wygenerowane przez `pnpm dlx auth generate`, dopisane są tylko withRLS i dozwolone role.
 // Supabase wystawia schemat public przez swoje API. RLS bez żadnej polityki zamyka tam dostęp, a aplikacja łączy się wprost z bazą.
 import { defineRelationsPart } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
@@ -9,6 +9,7 @@ export const user = pgTable.withRLS("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
+  role: text("role", { enum: ["customer", "admin"] }).default("customer").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

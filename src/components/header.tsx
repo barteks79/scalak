@@ -2,6 +2,7 @@ import { PhoneIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { CartButton } from "@/components/cart";
+import { ProfileLink } from "@/components/profile-link";
 import { buttonVariants } from "@/components/ui/button";
 import {
   NavigationMenu,
@@ -84,8 +85,9 @@ export function Header() {
           )}
         >
           <PhoneIcon aria-hidden />
-          <span className="max-sm:sr-only">{shop.phone}</span>
+          <span className="max-sm:sr-only md:max-lg:sr-only">{shop.phone}</span>
         </a>
+        <ProfileLink />
         <CartButton />
       </div>
       {/* Na telefonie nie ma najechania, a kategorie są zakładkami na stronie akcesoriów. */}

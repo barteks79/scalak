@@ -6,9 +6,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { placeOrder } from "@/app/actions";
+import { Choice } from "@/components/choice";
 import { Field } from "@/components/field";
+import { LoginForm } from "@/components/login-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { authClient } from "@/lib/auth-client";
 import {
   cartLines,
   check,
@@ -27,14 +30,12 @@ import { formatPrice, photo } from "@/lib/products";
 import { pl, shop } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
-const steps = ["Dane", "Dostawa", "Płatność", "Gotowe"];
-const titles = ["Twoje dane", "Dostawa", "Płatność", "Dziękujemy za zamówienie"];
-const DONE = 3;
+const steps = ["Konto", "Dane", "Dostawa", "Płatność", "Gotowe"];
+const titles = ["Zaloguj się, żeby zamówić", "Twoje dane", "Dostawa", "Płatność", "Dziękujemy za zamówienie"];
+const DONE = 4;
 
 const empty: Details = { name: "", email: "", phone: "", street: "", postcode: "", city: "", locker: "" };
-const example: Details = {
-  name: "Jan Kowalski",
-  email: "jan.kowalski@poczta.example",
+const example = {
   phone: "000 000 000",
   street: "ul. Przykładowa 1",
   postcode: "00-000",
@@ -61,7 +62,9 @@ export function Checkout({
   onClose: () => void;
   onOrdered: () => void;
 }) {
-  const [form, setForm] = useState(0);
+  const { data: session, refetch: refetchSession } = authClient.useSession();
+  const user = session?.user;
+  const [form, setForm] = useState(1);
   const [details, setDetails] = useState(empty);
   const [delivery, setDelivery] = useState<DeliveryId>("kurier");
   const [payment, setPayment] = useState<PaymentId>("blik");
@@ -77,7 +80,15 @@ export function Checkout({
     if (open) setPlaced(null);
   }
 
-  const step = placed ? DONE : form;
+  // Imię i e-mail są z konta. Inna osoba zaczyna od nowa, a ta sama po wygaśnięciu sesji wraca tam, gdzie była.
+  const [buyer, setBuyer] = useState<string>();
+  if (user && user.id !== buyer) {
+    setBuyer(user.id);
+    setForm(1);
+    setDetails({ ...empty, name: user.name, email: user.email });
+  }
+
+  const step = placed ? DONE : user ? form : 0;
   const lines = placed?.lines ?? cartLines(cart);
   const total = linesTotal(lines) + deliveries[delivery].price;
 
@@ -93,9 +104,13 @@ export function Checkout({
         placeOrder({ details, delivery, payment, cart, total }).catch(() => null),
         payment !== "pobranie" && new Promise((done) => setTimeout(done, BANK_DELAY)),
       ]);
-      if (id === null) return setFailed(true);
+      if (id === null) {
+        setFailed(true);
+        // Powodem może być wygasła sesja. Wtedy okno samo wraca do logowania.
+        return refetchSession();
+      }
       setPlaced({ id, lines });
-      setForm(0);
+      setForm(1);
       onOrdered();
     });
   };
@@ -117,7 +132,7 @@ export function Checkout({
       <DialogContent
         initialFocus={title}
         showCloseButton={!paying}
-        className="max-h-dvh gap-0 overflow-y-auto p-0 text-base max-sm:h-dvh max-sm:max-w-none max-sm:content-start max-sm:rounded-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-4xl sm:rounded-2xl md:grid-cols-[1fr_20rem]"
+        className="max-h-dvh gap-0 overflow-y-auto p-0 text-base max-sm:h-dvh max-sm:max-w-none max-sm:content-start max-sm:rounded-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-[60rem] sm:rounded-2xl md:grid-cols-[minmax(0,1fr)_20rem]"
       >
         <div className="flex flex-col p-5 sm:p-8 md:min-h-[37rem]">
           <Progress step={step} />
@@ -137,10 +152,14 @@ export function Checkout({
               )}
             </div>
           ) : step === 0 ? (
-            <Form key="dane" onFormSubmit={() => setForm(1)} className={formLayout}>
+            <div className="mt-6">
+              <LoginForm stay />
+            </div>
+          ) : step === 1 ? (
+            <Form key="dane" onFormSubmit={() => setForm(2)} className={formLayout}>
               <div className="flex items-center justify-between gap-4 rounded-xl bg-muted p-4 max-sm:flex-col max-sm:items-start">
                 <p>Wersja pokazowa. Nie wpisuj prawdziwych danych.</p>
-                <Button variant="outline" className="h-10 px-4 text-base" onClick={() => setDetails(example)}>
+                <Button variant="outline" className="h-10 px-4 text-base" onClick={() => setDetails((d) => ({ ...d, ...example }))}>
                   Wstaw przykładowe
                 </Button>
               </div>
@@ -153,8 +172,8 @@ export function Checkout({
                 </Button>
               </Actions>
             </Form>
-          ) : step === 1 ? (
-            <Form key="dostawa" onFormSubmit={() => setForm(2)} className={formLayout}>
+          ) : step === 2 ? (
+            <Form key="dostawa" onFormSubmit={() => setForm(3)} className={formLayout}>
               <Choice label="Sposób dostawy" name="delivery" options={deliveries} value={delivery} onChange={setDelivery} />
               {delivery === "kurier" && (
                 <div className="grid gap-5 sm:grid-cols-[8rem_1fr]">
@@ -173,7 +192,7 @@ export function Checkout({
                 </Button>
               </Actions>
             </Form>
-          ) : step === 2 ? (
+          ) : step === 3 ? (
             <Form key="platnosc" onFormSubmit={pay} className={formLayout}>
               {failed && (
                 <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-destructive">
@@ -244,8 +263,8 @@ export function Checkout({
                   Zamówienie jest zapisane, ale to wersja pokazowa: nic nie zapłacisz i&nbsp;nic nie wyślemy.
                 </p>
                 <Actions>
-                  <Link href="/panel" onClick={onClose} className={cn(buttonVariants({ variant: "outline", size: "xl" }))}>
-                    Zobacz w&nbsp;panelu
+                  <Link href="/profil" onClick={onClose} className={cn(buttonVariants({ variant: "outline", size: "xl" }))}>
+                    Zobacz w&nbsp;profilu
                   </Link>
                   <Button size="xl" onClick={onClose}>
                     Wróć do zakupów
@@ -270,14 +289,14 @@ function Actions({ children }: { children: ReactNode }) {
 /** Kwadraty jak pola lutownicze z logo. Kreska między nimi wypełnia się po ukończeniu etapu. */
 function Progress({ step }: { step: number }) {
   return (
-    <ol aria-label="Etapy zamówienia" className="flex items-center gap-2 pr-8 sm:gap-3 md:pr-0">
+    <ol aria-label="Etapy zamówienia" className="flex items-center gap-2 pr-8 md:pr-0">
       {steps.map((name, i) => {
         const done = i < step || step === DONE;
         return (
           <li
             key={name}
             aria-current={i === step ? "step" : undefined}
-            className="flex items-center gap-2 not-last:grow sm:gap-3"
+            className="flex items-center gap-2 not-last:grow"
           >
             <span
               aria-hidden
@@ -289,7 +308,7 @@ function Progress({ step }: { step: number }) {
             >
               {done ? <CheckIcon strokeWidth={3} className="size-4" /> : i + 1}
             </span>
-            <span className={cn("text-sm", i === step ? "font-medium" : "text-muted-foreground max-sm:sr-only")}>
+            <span className={cn("text-sm", i === step ? "font-medium" : "text-muted-foreground max-lg:sr-only")}>
               {name}
               {done && <span className="sr-only">, ukończony</span>}
             </span>
@@ -307,49 +326,6 @@ function Progress({ step }: { step: number }) {
         );
       })}
     </ol>
-  );
-}
-
-function Choice<Id extends string>({
-  label,
-  name,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  name: string;
-  options: Record<Id, { name: string; note: string; price?: number }>;
-  value: Id;
-  onChange: (id: Id) => void;
-}) {
-  return (
-    <fieldset className="grid gap-2">
-      <legend className="sr-only">{label}</legend>
-      {(Object.keys(options) as Id[]).map((id) => {
-        const { name: title, note, price } = options[id];
-        return (
-          <label
-            key={id}
-            className="flex cursor-pointer items-center gap-3.5 rounded-xl border px-4 py-3 transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-          >
-            <input
-              type="radio"
-              name={name}
-              value={id}
-              checked={value === id}
-              onChange={() => onChange(id)}
-              className="size-5 shrink-0 cursor-pointer accent-primary outline-none"
-            />
-            <span className="flex-1">
-              <span className="block font-medium">{title}</span>
-              <span className="block text-sm text-muted-foreground">{pl(note)}</span>
-            </span>
-            {price !== undefined && <span className="font-medium">{formatPrice(price)}</span>}
-          </label>
-        );
-      })}
-    </fieldset>
   );
 }
 
