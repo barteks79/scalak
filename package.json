@@ -11,8 +11,9 @@
     "test": "node --test src/lib/*.test.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "db:generate": "dotenv -e .env.local -- drizzle-kit generate",
-    "db:setup": "dotenv -e .env.local -- drizzle-kit migrate && dotenv -e .env.local -- node scripts/seed.ts"
+    "db:generate": "dotenv -e .env.development.local -- drizzle-kit generate",
+    "db:setup": "dotenv -e .env.development.local -- drizzle-kit migrate && dotenv -e .env.development.local -- node scripts/seed.ts",
+    "db:setup:prod": "dotenv -e .env.production.local -- drizzle-kit migrate && dotenv -e .env.production.local -- node scripts/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
