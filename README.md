@@ -12,8 +12,8 @@ Strona serwisu sprzętu Apple ze sklepem z akcesoriami. To projekt koncepcyjny: 
 - **Etapy naprawy** podświetlane w trakcie przewijania.
 - **Katalog akcesoriów** z filtrem po modelu urządzenia, kategoriami, promocjami, sortowaniem i wyszukiwarką, która pomija polskie znaki.
 - **Koszyk**, który pilnuje stanu magazynowego i przetrwa odświeżenie strony.
-- **Zamówienie w czterech etapach**: dane, dostawa, płatność i potwierdzenie. Płatność jest udawana, a zamówienie zapisuje się w bazie. Serwer liczy kwotę sam i odrzuca zamówienie, w którym coś się nie zgadza.
-- **Panel admina** pod `/panel` z listą zamówień. Nie ma rejestracji, jest jedno konto pokazowe, a strona logowania ma jego dane już wpisane.
+- **Zamówienie w pięciu etapach**: konto, dane, dostawa, płatność i potwierdzenie. Kto jest już zalogowany, zaczyna od danych. Płatność jest udawana, a zamówienie zapisuje się w bazie. Serwer liczy kwotę sam i odrzuca zamówienie, w którym coś się nie zgadza.
+- **Dwa konta pokazowe**, klient i administrator. Rejestracji nie ma, a formularz logowania sam wpisuje dane wybranego konta. Klient ma w `/profil` swoje zamówienia, administrator widzi w `/panel` zamówienia wszystkich.
 
 ![Sekcja z czterema etapami naprawy](docs/etapy.webp)
 
@@ -29,7 +29,7 @@ Potrzebny jest działający Docker.
 pnpm install
 cp .env.example .env.local   # i wpisz własny BETTER_AUTH_SECRET
 pnpm db:start                # lokalne Supabase
-pnpm db:setup                # migracje i konto pokazowe
+pnpm db:setup                # migracje i konta pokazowe
 pnpm dev
 ```
 

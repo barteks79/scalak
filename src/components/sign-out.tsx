@@ -1,12 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export function SignOut() {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
     <Button
@@ -16,7 +14,8 @@ export function SignOut() {
       onClick={() =>
         startTransition(async () => {
           await authClient.signOut();
-          router.push("/logowanie");
+          // Pełne wczytanie usuwa z pamięci profil i dane z okna zamówienia, a serwer sam przenosi do logowania.
+          location.reload();
         })
       }
     >
