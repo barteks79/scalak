@@ -1,0 +1,227 @@
+"use client";
+
+import { CheckIcon, MinusIcon, PlusIcon, ShoppingBagIcon } from "lucide-react";
+import Image from "next/image";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { Price } from "@/components/price";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { blues } from "@/lib/dots";
+import { countLabel, formatPrice, photo, variants } from "@/lib/products";
+import { pl } from "@/lib/shop";
+import { cn } from "@/lib/utils";
+
+/** Klucz to id wariantu, czyli produktu w konkretnym kolorze. */
+type Cart = Record<string, number>;
+const CartContext = createContext<{ cart: Cart; change: (id: string, by: number) => void; adds: number } | null>(null);
+
+export function useCart() {
+  const value = use(CartContext);
+  if (!value) throw new Error("useCart wymaga CartProvider");
+  return value;
+}
+
+// shortcut: koszyk żyje w pamięci i znika po odświeżeniu, zapisać go przy podłączaniu zamówień.
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cart, setCart] = useState<Cart>({});
+  const [adds, setAdds] = useState(0);
+  const change = (id: string, by: number) => {
+    const stock = variants.find((v) => v.id === id)?.product.stock ?? 0;
+    setCart((c) => ({ ...c, [id]: Math.min(stock, Math.max(0, (c[id] ?? 0) + by)) }));
+    if (by > 0) setAdds((n) => n + 1);
+  };
+  return <CartContext value={{ cart, change, adds }}>{children}</CartContext>;
+}
+
+/** Fala kwadracików jak w tle strony głównej, tylko drobniejsza. Rozchodzi się raz od krawędzi przycisku. */
+function DotWave() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cell = 5;
+    const reach = 14;
+    const cv = canvas.current!;
+    const ctx = cv.getContext("2d")!;
+    const width = cv.clientWidth;
+    const height = cv.clientHeight;
+    cv.width = width * devicePixelRatio;
+    cv.height = height * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+
+    // Płótno wystaje 16 px poza przycisk o rogach zaokrąglonych promieniem r (rounded-lg).
+    const r = 12;
+    const dots: { x: number; y: number; start: number; color: string }[] = [];
+    for (let y = cell / 2; y < height; y += cell)
+      for (let x = cell / 2; x < width; x += cell) {
+        const dx = Math.max(Math.abs(x - width / 2) - (width / 2 - 16 - r), 0);
+        const dy = Math.max(Math.abs(y - height / 2) - (height / 2 - 16 - r), 0);
+        const away = (Math.hypot(dx, dy) - r) / reach;
+        if (away < 0.2 || away > 1 || Math.random() < away * 0.7) continue;
+        const color = `rgb(${blues[Math.floor(Math.random() * blues.length)]})`;
+        dots.push({ x, y, start: away * 0.45 + Math.random() * 0.15, color });
+      }
+
+    let raf = 0;
+    let began = 0;
+    const tick = (now: number) => {
+      began ||= now;
+      const t = (now - began) / 800;
+      ctx.clearRect(0, 0, width, height);
+      for (const d of dots) {
+        const u = (t - d.start) / 0.4;
+        if (u <= 0 || u >= 1) continue;
+        const size = 3.8 * Math.sin(u * Math.PI);
+        ctx.fillStyle = d.color;
+        ctx.beginPath();
+        ctx.roundRect(d.x - size / 2, d.y - size / 2, size, size, size * 0.32);
+        ctx.fill();
+      }
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return <canvas ref={canvas} aria-hidden className="pointer-events-none absolute -top-4 -left-4 size-[calc(100%+2rem)]" />;
+}
+
+/** Liczba przewija się w górę, gdy rośnie, i w dół, gdy maleje. */
+function RollingCount({ value }: { value: number }) {
+  const [{ now, before }, setShown] = useState({ now: value, before: value });
+  if (value !== now) setShown({ now: value, before: now });
+  const up = now > before;
+
+  return (
+    // Stałe miejsce na dwie cyfry, żeby zmiana liczby nie przesuwała nawigacji.
+    <span aria-hidden className="grid min-w-5.5 justify-items-center overflow-hidden tabular-nums *:col-start-1 *:row-start-1 *:duration-300 *:ease-out">
+      {before !== now && (
+        <span
+          key={`stara-${before}`}
+          className={cn(
+            "animate-out fade-out fill-mode-forwards motion-reduce:hidden",
+            up ? "slide-out-to-top-full" : "slide-out-to-bottom-full",
+          )}
+        >
+          {before}
+        </span>
+      )}
+      <span
+        key={now}
+        className={cn(
+          before !== now && "motion-safe:animate-in motion-safe:fade-in",
+          up ? "slide-in-from-bottom-full" : "slide-in-from-top-full",
+        )}
+      >
+        {now}
+      </span>
+    </span>
+  );
+}
+
+export function CartButton() {
+  const { cart, change, adds } = useCart();
+  const lines = variants.filter((v) => cart[v.id] > 0);
+  const count = lines.reduce((sum, v) => sum + cart[v.id], 0);
+  const total = lines.reduce((sum, v) => sum + cart[v.id] * v.product.price, 0);
+
+  // Kwota złożonego zamówienia. Koszyk jest już wtedy pusty, a panel pokazuje potwierdzenie.
+  const [ordered, setOrdered] = useState<number | null>(null);
+  // shortcut: zamówienie nigdzie nie trafia, podłączyć adres, dostawę i płatność w pełnym sklepie.
+  const order = () => {
+    setOrdered(total);
+    for (const v of lines) change(v.id, -cart[v.id]);
+  };
+
+  return (
+    <Sheet onOpenChangeComplete={(open) => !open && setOrdered(null)}>
+      <SheetTrigger
+        render={
+          <Button
+            size="xl"
+            className="relative h-11 rounded-lg bg-foreground px-3.5 text-[0.9375rem] hover:bg-foreground/85 md:h-10"
+          />
+        }
+      >
+        {/* Nowy klucz odtwarza falę od początku przy każdym dodaniu. */}
+        {adds > 0 && <DotWave key={adds} />}
+        <ShoppingBagIcon aria-hidden />
+        <span className="max-sm:sr-only">Koszyk</span>
+        <RollingCount value={count} />
+        <span className="sr-only" aria-live="polite">
+          {countLabel(count)} w koszyku
+        </span>
+      </SheetTrigger>
+      <SheetContent className="text-base data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+        <SheetHeader className="p-6 pb-0">
+          <SheetTitle className="text-2xl">Koszyk</SheetTitle>
+          <SheetDescription className="text-base">
+            {ordered !== null ? "Zamówienie złożone" : count === 0 ? "Nic tu jeszcze nie ma." : countLabel(count)}
+          </SheetDescription>
+        </SheetHeader>
+        {ordered !== null && (
+          <div className="px-6 pt-6">
+            <span className="grid size-14 place-items-center rounded-full bg-green-600 text-white">
+              <CheckIcon aria-hidden strokeWidth={2.5} className="size-7" />
+            </span>
+            <p className="mt-5 text-2xl font-medium">Dziękujemy za zamówienie</p>
+            <p className="mt-2 text-muted-foreground">Razem {formatPrice(ordered)}</p>
+          </div>
+        )}
+        <ul className="flex-1 overflow-y-auto px-6">
+          {lines.map((v) => (
+            <li key={v.id} className="flex items-center gap-4 border-b py-4">
+              <Image src={photo(v)} alt="" width={72} height={72} className="rounded-lg bg-tile" />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{pl(v.product.name)}</p>
+                {v.color && <p className="text-muted-foreground">Kolor: {v.color.name}</p>}
+                <p className="text-muted-foreground">
+                  <Price product={v.product} />
+                </p>
+              </div>
+              <div className="flex items-center">
+                <Button variant="ghost" className="size-11" aria-label={`Usuń sztukę: ${v.name}`} onClick={() => change(v.id, -1)}>
+                  <MinusIcon />
+                </Button>
+                <span className="w-6 text-center">{cart[v.id]}</span>
+                <Button variant="ghost" className="size-11" aria-label={`Dodaj sztukę: ${v.name}`} disabled={cart[v.id] >= v.product.stock} onClick={() => change(v.id, 1)}>
+                  <PlusIcon />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <SheetFooter className="gap-4 p-6">
+          {count > 0 && (
+            <>
+              <p className="flex items-baseline justify-between text-xl font-semibold">
+                Razem <span>{formatPrice(total)}</span>
+              </p>
+              <Button size="xl" onClick={order}>
+                Zamawiam
+              </Button>
+            </>
+          )}
+          {ordered !== null && (
+            // Przycisk „Zamawiam” znika, więc fokus klawiatury przechodzi tutaj.
+            <SheetClose render={<Button size="xl" variant="outline" autoFocus />}>Wróć do zakupów</SheetClose>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {ordered !== null
+              ? "Wersja pokazowa: nic nie zostało zamówione."
+              : "Wersja pokazowa: zamówienie nie zostanie wysłane."}
+          </p>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
