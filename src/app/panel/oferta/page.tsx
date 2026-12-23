@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Suspense } from "react";
+import { Line, Loading } from "@/components/loading";
 import { OfferEditor } from "@/components/offer-editor";
-import { Pills } from "@/components/pills";
+import { Pills, PillsSkeleton } from "@/components/pills";
 import { Price } from "@/components/price";
+import { Skeleton } from "@/components/ui/skeleton";
 import { readOffer } from "@/lib/offer";
 import { isAvailable, isLow, photo, variantsOf, withOffer } from "@/lib/products";
 import { requireAdmin } from "@/lib/session";
@@ -12,9 +14,12 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Oferta w panelu" };
 
+const frame = "relative mt-6 overflow-x-auto rounded-xl border";
+const table = "w-full min-w-3xl text-left [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium";
+
 export default function OfferPage({ searchParams }: PageProps<"/panel/oferta">) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">Ładowanie…</p>}>
+    <Suspense fallback={<OfferSkeleton />}>
       <OfferTable searchParams={searchParams} />
     </Suspense>
   );
@@ -39,8 +44,8 @@ async function OfferTable({ searchParams }: Pick<PageProps<"/panel/oferta">, "se
       {onlyLow && low.length === 0 ? (
         <p className="mt-6 rounded-xl border bg-muted p-8 text-2xl font-medium">Niczego nie brakuje.</p>
       ) : (
-        <div role="region" aria-label="Lista produktów" tabIndex={0} className="relative mt-6 overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-3xl text-left [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
+        <div role="region" aria-label="Lista produktów" tabIndex={0} className={frame}>
+          <table className={table}>
             <thead className="bg-muted text-sm text-muted-foreground">
               <tr>
                 <th scope="col">Produkt</th>
@@ -112,5 +117,52 @@ async function OfferTable({ searchParams }: Pick<PageProps<"/panel/oferta">, "se
         </div>
       )}
     </>
+  );
+}
+
+function OfferSkeleton() {
+  return (
+    <Loading>
+      <PillsSkeleton widths={["w-35", "w-44"]} />
+      <div className={cn(frame, "overflow-hidden")}>
+        <table className={table}>
+          <thead className="bg-muted text-sm">
+            <tr>
+              {["w-16", "w-10", "w-12", "w-0"].map((width) => (
+                <th key={width}>
+                  <Line className={width} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {Array.from({ length: 10 }, (_, i) => (
+              <tr key={i}>
+                <th>
+                  <div className="flex items-center gap-4">
+                    <Skeleton className="size-14 rounded-lg" />
+                    <div>
+                      <Line className={i % 3 ? "w-40" : "w-52"} />
+                      <Line className="w-48 text-sm" />
+                    </div>
+                  </div>
+                </th>
+                <td>
+                  <Line className="w-24" />
+                </td>
+                <td>
+                  <div className="w-72">
+                    <Line className="w-36" />
+                  </div>
+                </td>
+                <td>
+                  <Skeleton className="ml-auto h-10 w-20 rounded-lg" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Loading>
   );
 }

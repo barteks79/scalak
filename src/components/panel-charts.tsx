@@ -155,7 +155,7 @@ const categoryColors = {
 
 export function CategoryPie({ rows }: { rows: (Row & { id: CategoryId })[] }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-4">
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
       {/* Czytnik ekranu dostaje listę obok, z tymi samymi liczbami. */}
       <ChartContainer aria-hidden config={categoryColors} className="aspect-square size-40 shrink-0">
         <PieChart accessibilityLayer={false} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
