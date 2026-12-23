@@ -1,10 +1,9 @@
 import { defineConfig } from "drizzle-kit";
-
-process.loadEnvFile(".env.local");
+import { env } from "./src/env.ts";
 
 export default defineConfig({
   dialect: "postgresql",
   schema: "./src/db/schema.ts",
   out: "./drizzle",
-  dbCredentials: { url: process.env.DATABASE_URL! },
+  dbCredentials: { url: env.DATABASE_URL },
 });

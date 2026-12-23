@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/db";
+import { env } from "@/env";
 import {
   OFFER_COOKIE,
   orderRows,
@@ -16,7 +17,7 @@ import {
  * Hasła do kont są jawne, więc na publicznej stronie nikt nie może zmieniać wspólnych danych. Bez tego ustawienia
  * zmiany gościa trafiają do jego ciasteczek, a baza jest tylko czytana (poza sesjami logowania).
  */
-export const savesToDatabase = process.env.DATABASE_WRITES === "true";
+export const savesToDatabase = env.DATABASE_WRITES;
 
 export async function readVisitor(): Promise<Visitor> {
   if (savesToDatabase) return { orders: [], statuses: {}, offer: {} };
