@@ -12,25 +12,33 @@ Strona serwisu sprzętu Apple ze sklepem z akcesoriami. To projekt koncepcyjny: 
 - **Etapy naprawy** podświetlane w trakcie przewijania.
 - **Katalog akcesoriów** z filtrem po modelu urządzenia, kategoriami, promocjami, sortowaniem i wyszukiwarką, która pomija polskie znaki.
 - **Koszyk**, który pilnuje stanu magazynowego. Działa tylko w pamięci przeglądarki i nie wysyła zamówień.
+- **Panel admina** pod `/panel`. Nie ma rejestracji, jest jedno konto pokazowe, a strona logowania ma jego dane już wpisane.
 
 ![Sekcja z czterema etapami naprawy](docs/etapy.webp)
 
 ## Technologie
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI i shadcn/ui.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI i shadcn/ui. Baza to lokalne Supabase (Postgres) z Drizzle ORM, a logowanie obsługuje Better Auth.
 
 ## Uruchomienie
 
+Potrzebny jest działający Docker.
+
 ```bash
 pnpm install
+cp .env.example .env.local   # i wpisz własny BETTER_AUTH_SECRET
+pnpm db:start                # lokalne Supabase
+pnpm db:setup                # migracje i konto pokazowe
 pnpm dev
 ```
 
-Strona działa pod adresem [localhost:3000](http://localhost:3000). Testy katalogu:
+Strona działa pod adresem [localhost:3000](http://localhost:3000), a podgląd bazy pod [localhost:54323](http://localhost:54323). Testy:
 
 ```bash
-node --test src/lib/products.test.mjs
+pnpm test
 ```
+
+Po zmianie `src/db/schema.ts` nową migrację tworzy `pnpm exec drizzle-kit generate`.
 
 ## Zdjęcia i znaki towarowe
 
