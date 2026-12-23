@@ -3,9 +3,11 @@ import { ArrowRightIcon, MinusIcon, TrendingDownIcon, TrendingUpIcon } from "luc
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { Line, Loading } from "@/components/loading";
 import { CategoryPie, RankingBars } from "@/components/panel-charts";
-import { Pills } from "@/components/pills";
+import { Pills, PillsSkeleton } from "@/components/pills";
 import { SalesChart } from "@/components/sales-chart";
+import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { orders, stock } from "@/db/schema";
 import { readOffer } from "@/lib/offer";
@@ -47,7 +49,7 @@ const salesByProduct = (range: Range) =>
 
 export default function OverviewPage({ searchParams }: PageProps<"/panel">) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">Ładowanie…</p>}>
+    <Suspense fallback={<OverviewSkeleton />}>
       <Overview searchParams={searchParams} />
     </Suspense>
   );
@@ -199,5 +201,87 @@ function Trend({ now, before, range }: { now: number; before: number; range: Ran
       </span>
       wobec {ranges[range].before}
     </p>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <Loading>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 rounded-2xl bg-muted p-5">
+            <Line className="w-5 text-3xl" />
+            <Line className="w-32" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-12 mb-5 flex flex-wrap items-center justify-between gap-4">
+        <Line className="w-24 text-2xl lg:text-3xl" />
+        <PillsSkeleton widths={["w-18", "w-20", "w-28"]} />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className={cn(card, "relative min-w-0 lg:col-span-2")}>
+          <StatSkeleton className="w-48 text-5xl" />
+          <Skeleton className="mt-4 h-10 w-54 rounded-lg sm:absolute sm:top-6 sm:right-6 sm:mt-0" />
+          <div className="mt-6 flex h-64 flex-col gap-4 lg:h-104">
+            <svg
+              viewBox="0 0 100 40"
+              preserveAspectRatio="none"
+              className="min-h-0 w-full flex-1 fill-foreground/10 motion-safe:animate-pulse"
+            >
+              <path d="M0 40V26C8 26 10 12 18 12S28 30 36 30 46 20 54 20 62 4 70 4 80 28 88 28 96 18 100 18V40Z" />
+            </svg>
+            <Line className="mx-auto w-56 text-sm" />
+          </div>
+          <Line className="mt-4 w-44" />
+        </div>
+        <div className="grid gap-5 sm:max-lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+          <div className={card}>
+            <StatSkeleton className="w-14 text-4xl" />
+          </div>
+          <div className={card}>
+            <StatSkeleton className="w-28 text-4xl" />
+          </div>
+          <div className={cn(card, "sm:max-lg:col-span-2")}>
+            <Line className="w-24 text-lg" />
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+              <Skeleton className="size-40 shrink-0 rounded-full" />
+              <div className="grid flex-1 basis-28 grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i}>
+                    <Line className="w-24" />
+                    <Line className="w-28 text-sm" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className={cn(card, "lg:col-span-3")}>
+          <Line className="w-44 text-lg" />
+          <div className="mt-4">
+            {[100, 34, 24, 18, 16, 15].map((width) => (
+              <div key={width} className="flex h-12 items-center gap-2 pr-19">
+                <Line className="w-30 shrink-0 text-sm" />
+                <div className="flex-1">
+                  <Skeleton className="h-5.5" style={{ width: `${width}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <Line className="mt-6 w-[65ch]" />
+    </Loading>
+  );
+}
+
+function StatSkeleton({ className }: { className: string }) {
+  return (
+    <>
+      <Line className="w-36 text-lg" />
+      <Line className={cn("mt-2", className)} />
+      <Line className="mt-2 w-60" />
+    </>
   );
 }

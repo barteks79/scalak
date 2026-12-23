@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Orders } from "@/components/orders";
+import { Line, Loading } from "@/components/loading";
+import { Orders, OrdersSkeleton } from "@/components/orders";
 import { SignOut } from "@/components/sign-out";
 import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { orders } from "@/db/schema";
 import { roles } from "@/lib/accounts";
 import { getUser } from "@/lib/session";
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "Profil" };
 export default function ProfilePage({ searchParams }: PageProps<"/profil">) {
   return (
     <div className="wrap py-8 lg:py-14">
-      <Suspense fallback={<p className="text-muted-foreground">Ładowanie profilu…</p>}>
+      <Suspense fallback={<ProfileSkeleton />}>
         <Profile searchParams={searchParams} />
       </Suspense>
     </div>
@@ -53,5 +55,21 @@ async function Profile({ searchParams }: Pick<PageProps<"/profil">, "searchParam
         empty="Nie ma jeszcze zamówień. Złóż pierwsze w sklepie."
       />
     </>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <Loading>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <Line className="w-72 text-4xl lg:text-[3.25rem]" />
+          <Line className="mt-4 w-56 text-lg" />
+        </div>
+        <Skeleton className="h-12 w-36 rounded-full" />
+      </div>
+      <Line className="mt-12 w-56 text-2xl lg:text-3xl" />
+      <OrdersSkeleton rows={3} />
+    </Loading>
   );
 }

@@ -1,7 +1,9 @@
 import { desc, type SQL } from "drizzle-orm";
 import Link from "next/link";
+import { Line } from "@/components/loading";
 import { StatusName, StatusSelect } from "@/components/order-status";
 import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { deliveries, orderNumber, payments, paymentState, shortName } from "@/lib/order";
@@ -10,6 +12,9 @@ import { pl } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
 const PAGE = 20;
+const frame = "mt-6 overflow-x-auto rounded-xl border";
+const table =
+  "w-full min-w-5xl text-left [&_td]:px-4 [&_td]:py-4 [&_td]:align-top [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium";
 const date = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 const states = { "Do zapłaty": "bg-secondary", Opłacone: "bg-green-700 text-white" } as Record<string, string>;
 
@@ -53,8 +58,8 @@ export async function Orders({
 
   return (
     <>
-      <div role="region" aria-label="Lista zamówień" tabIndex={0} className="mt-6 overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-5xl text-left [&_td]:px-4 [&_td]:py-4 [&_td]:align-top [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
+      <div role="region" aria-label="Lista zamówień" tabIndex={0} className={frame}>
+        <table className={table}>
           <thead className="bg-muted text-sm text-muted-foreground">
             <tr>
               <th scope="col">Numer</th>
@@ -130,5 +135,52 @@ export async function Orders({
         </nav>
       )}
     </>
+  );
+}
+
+export function OrdersSkeleton({ rows, manage = false }: { rows: number; manage?: boolean }) {
+  return (
+    <div className={cn(frame, "overflow-hidden")}>
+      <table className={table}>
+        <thead className="bg-muted text-sm">
+          <tr>
+            {Array.from({ length: manage ? 7 : 6 }, (_, i) => (
+              <th key={i}>
+                <Line className="w-12" />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {Array.from({ length: rows }, (_, i) => (
+            <tr key={i}>
+              <th className="align-top">
+                <Line className="w-20" />
+                <Line className="w-32 text-sm" />
+              </th>
+              <td>{manage ? <Skeleton className="h-10 w-40" /> : <Line className="w-28" />}</td>
+              {manage && (
+                <td>
+                  <Line className="w-18" />
+                </td>
+              )}
+              <td className="w-full">
+                <Line className={i % 3 ? "w-48" : "w-60"} />
+              </td>
+              <td>
+                <Line className="w-36" />
+              </td>
+              <td>
+                <Line className="w-28" />
+                <Skeleton className="mt-1 h-6 w-20 rounded-full" />
+              </td>
+              <td>
+                <Line className="w-12" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

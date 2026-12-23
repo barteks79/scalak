@@ -3,8 +3,10 @@ import { SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
 import { Suspense } from "react";
-import { Orders } from "@/components/orders";
-import { Pills } from "@/components/pills";
+import { Line, Loading } from "@/components/loading";
+import { Orders, OrdersSkeleton } from "@/components/orders";
+import { Pills, PillsSkeleton } from "@/components/pills";
+import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { statuses, type OrderStatus } from "@/lib/order";
@@ -24,7 +26,7 @@ function matching(query: string) {
 
 export default function ManageOrdersPage({ searchParams }: PageProps<"/panel/zamowienia">) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">Ładowanie…</p>}>
+    <Suspense fallback={<ManageOrdersSkeleton />}>
       <ManageOrders searchParams={searchParams} />
     </Suspense>
   );
@@ -88,5 +90,18 @@ async function ManageOrders({ searchParams }: Pick<PageProps<"/panel/zamowienia"
         Adresy i&nbsp;telefony są ukryte, bo hasło do tego konta jest jawne.
       </p>
     </>
+  );
+}
+
+function ManageOrdersSkeleton() {
+  return (
+    <Loading>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <PillsSkeleton widths={["w-38", "w-24", "w-34", "w-30", "w-42", "w-37"]} />
+        <Skeleton className="h-11 rounded-lg max-sm:w-full sm:w-64" />
+      </div>
+      <OrdersSkeleton manage rows={10} />
+      <Line className="mt-6 w-lg" />
+    </Loading>
   );
 }

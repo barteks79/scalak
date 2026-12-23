@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 /** Filtr w adresie: wynik można odświeżyć i wysłać linkiem. */
 export function Pills({
@@ -23,5 +25,15 @@ export function Pills({
         </Link>
       ))}
     </nav>
+  );
+}
+
+export function PillsSkeleton({ widths }: { widths: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {widths.map((width, i) => (
+        <Skeleton key={i} className={cn("h-10 rounded-full", width)} />
+      ))}
+    </div>
   );
 }
