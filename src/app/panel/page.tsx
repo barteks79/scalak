@@ -61,7 +61,7 @@ async function Panel() {
           Nie ma jeszcze zamówień. Złóż pierwsze w&nbsp;sklepie.
         </p>
       ) : (
-        <div className="mt-8 overflow-x-auto rounded-xl border">
+        <div role="region" aria-label="Lista zamówień" tabIndex={0} className="mt-8 overflow-x-auto rounded-xl border">
           <table className="w-full min-w-4xl text-left [&_td]:px-4 [&_td]:py-4 [&_td]:align-top [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
             <thead className="bg-muted text-sm text-muted-foreground">
               <tr>
