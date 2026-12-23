@@ -68,21 +68,19 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
               />
             }
           />
-          {compare && (
-            <>
-              <ChartLegend content={<ChartLegendContent className="text-sm" />} />
-              {/* Poprzedni okres jest pod spodem, żeby nie zasłaniał bieżącego. */}
-              <Area
-                dataKey="previous"
-                type="monotone"
-                fill="none"
-                stroke="var(--color-previous)"
-                strokeOpacity={0.7}
-                strokeWidth={1.5}
-                strokeDasharray="5 4"
-              />
-            </>
-          )}
+          {/* Legenda zostaje także po ukryciu linii, bo bez niej wykres zmieniałby wysokość. */}
+          <ChartLegend content={<ChartLegendContent className={cn("text-sm", !compare && "[&>:last-child]:opacity-50")} />} />
+          {/* Poprzedni okres jest pod spodem, żeby nie zasłaniał bieżącego. */}
+          <Area
+            dataKey="previous"
+            hide={!compare}
+            type="monotone"
+            fill="none"
+            stroke="var(--color-previous)"
+            strokeOpacity={0.7}
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+          />
           <Area dataKey="current" type="monotone" fill="url(#sales-fill)" stroke="var(--color-current)" strokeWidth={2} />
         </AreaChart>
       </ChartContainer>
