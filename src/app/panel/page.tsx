@@ -3,7 +3,7 @@ import { ArrowRightIcon, MinusIcon, TrendingDownIcon, TrendingUpIcon } from "luc
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { RankingBars } from "@/components/panel-charts";
+import { CategoryPie, RankingBars } from "@/components/panel-charts";
 import { Pills } from "@/components/pills";
 import { SalesChart } from "@/components/sales-chart";
 import { db } from "@/db";
@@ -86,6 +86,14 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
       };
     })
     .sort((a, b) => b.revenue - a.revenue);
+  const withShare = <T extends { name: string; revenue: number }>(row: T) => ({
+    ...row,
+    name: pl(row.name),
+    share: Math.round((row.revenue / total) * 100),
+  });
+  const nothing = total === 0 && (
+    <p className="mt-4 text-muted-foreground">W&nbsp;tym okresie nic się nie sprzedało.</p>
+  );
 
   return (
     <>
@@ -134,12 +142,18 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
           </section>
           <section className={cn(card, "sm:max-lg:col-span-2")}>
             <h3 className="text-lg text-muted-foreground">Kategorie</h3>
-            <Ranking rows={byCategory} total={total} label="Sprzedaż według kategorii" nameWidth={84} />
+            {nothing || <CategoryPie rows={byCategory.map(withShare)} />}
           </section>
         </div>
         <section className={cn(card, "lg:col-span-3")}>
           <h3 className="text-lg text-muted-foreground">Najlepiej sprzedają się</h3>
-          <Ranking rows={products.slice(0, 6)} total={total} label="Najlepiej sprzedające się produkty" nameWidth={128} />
+          {nothing || (
+            <RankingBars
+              rows={products.slice(0, 6).map(withShare)}
+              label="Najlepiej sprzedające się produkty"
+              nameWidth={128}
+            />
+          )}
         </section>
       </div>
       <p className="mt-6 max-w-[75ch] text-muted-foreground">
@@ -185,28 +199,5 @@ function Trend({ now, before, range }: { now: number; before: number; range: Ran
       </span>
       wobec {ranges[range].before}
     </p>
-  );
-}
-
-function Ranking({
-  rows,
-  total,
-  ...chart
-}: {
-  rows: { name: string; pieces: number; revenue: number }[];
-  total: number;
-  label: string;
-  nameWidth: number;
-}) {
-  if (total === 0) return <p className="mt-4 text-muted-foreground">W&nbsp;tym okresie nic się nie sprzedało.</p>;
-  return (
-    <RankingBars
-      {...chart}
-      rows={rows.map((r) => ({
-        name: pl(r.name),
-        details: `${r.pieces}\u00a0szt., ${Math.round((r.revenue / total) * 100)}% sprzedaży`,
-        revenue: r.revenue,
-      }))}
-    />
   );
 }
