@@ -12,7 +12,8 @@ export const ranges = {
 export type Range = keyof typeof ranges;
 
 export type Day = { day: string; orders: number; revenue: number };
-export type Bar = { from: string; to: string; orders: number; revenue: number };
+/** `previous` to sprzedaż z tego samego miejsca poprzedniego okresu. */
+export type Bar = { from: string; to: string; orders: number; revenue: number; previous: number };
 
 const sum = (days: Day[]) => {
   const orders = days.reduce((n, d) => n + d.orders, 0);
@@ -23,14 +24,16 @@ const sum = (days: Day[]) => {
 /** `days` to dwa pełne okresy dzień po dniu, od najstarszego. Drugi jest bieżący, a pierwszy służy do porównania. */
 export function summarize(days: Day[], range: Range) {
   const current = days.slice(-range);
+  const earlier = days.slice(0, -range);
   const { bucket } = ranges[range];
   const bars: Bar[] = [];
   for (let i = 0; i < current.length; i += bucket) {
     const part = current.slice(i, i + bucket);
     const { orders, revenue } = sum(part);
-    bars.push({ from: part[0].day, to: part[part.length - 1].day, orders, revenue });
+    const previous = sum(earlier.slice(i, i + bucket)).revenue;
+    bars.push({ from: part[0].day, to: part[part.length - 1].day, orders, revenue, previous });
   }
-  return { now: sum(current), before: sum(days.slice(0, -range)), bars };
+  return { now: sum(current), before: sum(earlier), bars };
 }
 
 /** Zmiana w procentach albo null, gdy nie ma z czym porównać. */

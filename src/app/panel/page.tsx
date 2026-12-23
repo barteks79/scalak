@@ -115,7 +115,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <section className={cn(card, "lg:col-span-2")}>
+        <section className={cn(card, "relative min-w-0 lg:col-span-2")}>
           <h3 className="text-lg text-muted-foreground">Sprzedaż w&nbsp;złotych</h3>
           <p className="mt-2 text-5xl font-semibold tracking-tight">{formatPrice(now.revenue)}</p>
           <Trend now={now.revenue} before={before.revenue} range={range} />
