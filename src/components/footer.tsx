@@ -20,6 +20,7 @@ const columns = [
     links: [
       { label: "O nas", href: "/#onas" },
       { label: "Jak to działa", href: "/#jak-to-dziala" },
+      { label: "Panel admina", href: "/panel" },
     ],
   },
   {

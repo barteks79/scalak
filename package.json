@@ -2,19 +2,27 @@
   "name": "scalak",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test src/lib/*.test.mjs",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:setup": "drizzle-kit migrate && node --env-file=.env.local scripts/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@better-auth/drizzle-adapter": "1.7.31",
+    "better-auth": "^1.7.31",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "1.0.0-rc.6",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
+    "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
@@ -29,6 +37,7 @@
     "drizzle-kit": "1.0.0-rc.6",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "supabase": "^3.7.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },
