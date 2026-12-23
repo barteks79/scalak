@@ -1,8 +1,8 @@
 "use client";
 
 import { EyeIcon, EyeOffIcon } from "lucide-react";
-import { useState } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, usePlotArea, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import {
   ChartContainer,
@@ -28,15 +28,54 @@ const sales = {
 /** Daty przychodzą gotowe z serwera, bo przeglądarka może je zapisać trochę inaczej. */
 export type SalesPoint = { tick: string; title: string; current: number; previous: number };
 
+/** Maska na linię poprzedniego okresu. Przesuwana w prawo wymazuje ją od lewej. */
+function Eraser({ mask }: { mask: RefObject<SVGRectElement | null> }) {
+  const plot = usePlotArea();
+  return (
+    <clipPath id="sales-eraser">
+      <rect ref={mask} x={plot?.x} width={plot?.width} height="100%" />
+    </clipPath>
+  );
+}
+
 export function SalesArea({ points }: { points: SalesPoint[] }) {
   const [compare, setCompare] = useState(true);
+  const [erasing, setErasing] = useState(false);
+  const [round, setRound] = useState(0);
+  const mask = useRef<SVGRectElement>(null);
+
+  // Recharts animuje tylko pojawianie się linii. Znikanie ma ten sam czas i tempo.
+  useEffect(() => {
+    const rect = mask.current;
+    if (!erasing || !rect) return;
+    // Animacja bez klatek służy za zegar, a maskę przesuwa atrybut, tak jak w Recharts.
+    const clock = rect.animate(null, { duration: 1500, easing: "ease" });
+    clock.onfinish = () => setErasing(false);
+    let frame = requestAnimationFrame(function step() {
+      const progress = clock.effect?.getComputedTiming().progress ?? 1;
+      rect.setAttribute("transform", `translate(${progress * rect.width.baseVal.value} 0)`);
+      frame = requestAnimationFrame(step);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clock.cancel();
+      rect.removeAttribute("transform");
+    };
+  }, [erasing]);
+
+  function toggle() {
+    setCompare(!compare);
+    setErasing(compare && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!compare) setRound(round + 1);
+  }
+
   const Icon = compare ? EyeOffIcon : EyeIcon;
   return (
     <>
       <Button
         variant="outline"
         className="mt-4 h-10 px-4 text-base sm:absolute sm:top-6 sm:right-6 sm:mt-0"
-        onClick={() => setCompare(!compare)}
+        onClick={toggle}
       >
         <Icon aria-hidden data-icon="inline-start" />
         {compare ? "Ukryj" : "Pokaż"} poprzedni okres
@@ -49,6 +88,7 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
               <stop offset="95%" stopColor="var(--color-current)" stopOpacity={0.03} />
             </linearGradient>
           </defs>
+          <Eraser mask={mask} />
           <CartesianGrid vertical={false} />
           <XAxis dataKey="tick" tickLine={false} axisLine={false} tickMargin={10} minTickGap={16} interval="equidistantPreserveStart" />
           <YAxis width="auto" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(v: number) => number.format(v)} />
@@ -72,8 +112,12 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
           <ChartLegend content={<ChartLegendContent className={cn("text-sm", !compare && "[&>:last-child]:opacity-50")} />} />
           {/* Poprzedni okres jest pod spodem, żeby nie zasłaniał bieżącego. */}
           <Area
+            // Nowy klucz rysuje linię od początku, także po kliknięciu w trakcie znikania.
+            key={round}
             dataKey="previous"
-            hide={!compare}
+            hide={!compare && !erasing}
+            zIndex={50}
+            className="[clip-path:url(#sales-eraser)]"
             type="monotone"
             fill="none"
             stroke="var(--color-previous)"
