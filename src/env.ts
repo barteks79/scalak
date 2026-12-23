@@ -1,17 +1,14 @@
-import nextEnv from "@next/env";
+import { createEnv } from "@t3-oss/env-nextjs";
+import { z } from "zod";
 
-// Next sam wczytuje .env.local. Tu chodzi o drizzle-kit i scripts/seed.ts, które działają poza nim.
-if (!process.env.NEXT_RUNTIME) nextEnv.loadEnvConfig(process.cwd());
-
-const { DATABASE_URL, BETTER_AUTH_URL, BETTER_AUTH_SECRET, DATABASE_WRITES } = process.env;
-
-const required = { DATABASE_URL, BETTER_AUTH_URL, BETTER_AUTH_SECRET };
-const missing = Object.entries(required).flatMap(([name, value]) => (value ? [] : [name]));
-if (missing.length > 0)
-  throw new Error(`Brakuje zmiennych środowiskowych: ${missing.join(", ")}. Wzór jest w .env.example.`);
-
-/** Wszystkie zmienne środowiskowe aplikacji. Tylko dla serwera, przeglądarka ich nie dostaje. */
-export const env = {
-  ...(required as Record<keyof typeof required, string>),
-  DATABASE_WRITES: DATABASE_WRITES === "true",
-};
+export const env = createEnv({
+  server: {
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    BETTER_AUTH_URL: z.url(),
+    DATABASE_WRITES: z.stringbool().default(false),
+  },
+  experimental__runtimeEnv: {},
+  emptyStringAsUndefined: true,
+});

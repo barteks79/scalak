@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { env } from "./src/env.ts";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -9,7 +10,7 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: "/naprawa/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=1200" }] },
     // Tylko next dev: adres CSS się nie zmienia, więc Safari pokazywało stare style po edycji.
-    ...(process.env.NODE_ENV === "development"
+    ...(env.NODE_ENV === "development"
       ? [{ source: "/_next/static/:path*.css", headers: [{ key: "Cache-Control", value: "no-store" }] }]
       : []),
   ],

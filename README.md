@@ -55,7 +55,7 @@ Strona działa pod adresem [localhost:3000](http://localhost:3000), a podgląd b
 pnpm test
 ```
 
-Ceny i stany są w bazie, więc `pnpm build` też jej potrzebuje. Po zmianie `src/db/schema.ts` nową migrację tworzy `pnpm exec drizzle-kit generate`.
+Ceny i stany są w bazie, więc `pnpm build` też jej potrzebuje. Po zmianie `src/db/schema.ts` nową migrację tworzy `pnpm db:generate`.
 
 ## Zdjęcia i znaki towarowe
 
