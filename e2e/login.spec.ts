@@ -1,10 +1,9 @@
-import { expect, test } from "@playwright/test";
-import { randomIp, signIn } from "./helpers.ts";
-
-test.beforeEach(({ page }) => page.setExtraHTTPHeaders({ "x-forwarded-for": randomIp() }));
+import { expect } from "@playwright/test";
+import { ready, signIn, test } from "./helpers.ts";
 
 test("klient loguje się jednym kliknięciem i nie wejdzie do panelu", async ({ page }) => {
   await page.goto("/logowanie");
+  await ready(page.getByLabel("Hasło"));
   await page.getByRole("button", { name: "Zaloguj się" }).click();
   await expect(page).toHaveURL("/profil");
   await expect(page.getByText("Jan Kowalski")).toBeVisible();
@@ -16,6 +15,7 @@ test("klient loguje się jednym kliknięciem i nie wejdzie do panelu", async ({ 
 
 test("administrator trafia do panelu, a po wylogowaniu nie ma już dostępu", async ({ page }) => {
   await page.goto("/logowanie");
+  await ready(page.getByLabel("Hasło"));
   await page.getByRole("radio", { name: /Administrator/ }).check();
   await expect(page.getByLabel("E-mail")).toHaveValue("admin@scalak.example");
   await page.getByRole("button", { name: "Zaloguj się" }).click();
@@ -30,6 +30,7 @@ test("administrator trafia do panelu, a po wylogowaniu nie ma już dostępu", as
 
 test("złe hasło daje komunikat, a zbyt wiele prób blokadę", async ({ page }) => {
   await page.goto("/logowanie");
+  await ready(page.getByLabel("Hasło"));
   await page.getByLabel("Hasło").fill("nie-to-haslo");
   const submit = page.getByRole("button", { name: "Zaloguj się" });
   await submit.click();
@@ -52,6 +53,7 @@ test("nawigacja pokazuje logowanie albo profil", async ({ page }) => {
 test("każde konto ma swój stały wzór kwadratów, który nie wchodzi pod formularz", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/logowanie");
+  await ready(page.getByLabel("Hasło"));
   const canvas = page.locator("canvas");
   /** Skrót rysunku i to, czy coś jest narysowane na lewo od końca formularza. */
   const look = () =>

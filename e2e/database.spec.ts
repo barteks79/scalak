@@ -1,6 +1,6 @@
 // Tryb z zapisem do bazy (DATABASE_WRITES=true), taki jak lokalnie.
-import { expect, test, type Page, type Request } from "@playwright/test";
-import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn } from "./helpers.ts";
+import { expect, type Page, type Request } from "@playwright/test";
+import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
 
 /** Pole ze stanem produktu bez kolorów, w otwartym oknie edycji. */
 async function stockOf(page: Page, product: string) {

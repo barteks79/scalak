@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { baseURL, signIn } from "./helpers.ts";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { baseURL, signIn, test } from "./helpers.ts";
 
 const panel = ["/panel", "/panel/zamowienia", "/panel/oferta"];
 /** Treść strony i dane, które Next pobiera przy przechodzeniu między stronami. */

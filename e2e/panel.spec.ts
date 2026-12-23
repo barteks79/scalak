@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn } from "./helpers.ts";
+import { expect } from "@playwright/test";
+import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
 
 test.beforeEach(({ page }) => signIn(page, "admin"));
 

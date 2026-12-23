@@ -1,8 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { addToCart, finishOrder, openCheckout, orderRow, randomIp, signIn } from "./helpers.ts";
+import { expect } from "@playwright/test";
+import { addToCart, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
 
 test("gość loguje się w trakcie zamawiania, a zamówienie trafia do jego profilu", async ({ page }) => {
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": randomIp() });
   await addToCart(page, "Ładowarka 20 W");
   const dialog = await openCheckout(page);
   await dialog.getByRole("button", { name: "Zaloguj się" }).click();
@@ -48,7 +47,6 @@ test("kurier i BLIK: błędne pola zatrzymują zamówienie, a suma obejmuje dost
 });
 
 test("sesja, która wygasła przed płatnością, prosi o logowanie i zachowuje dane", async ({ page, context }) => {
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": randomIp() });
   await signIn(page, "customer");
   await addToCart(page, "Ładowarka 20 W");
   const dialog = await openCheckout(page);
