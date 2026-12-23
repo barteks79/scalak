@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { preload } from "react-dom";
 import { CELL, dotPainter, noise, smooth } from "@/lib/dots";
 import { END, START, steer } from "@/lib/repair";
 
@@ -49,6 +50,8 @@ function heroDots(dots: HTMLCanvasElement, phone: HTMLElement) {
 }
 
 export function RepairHero({ children }: { children: ReactNode }) {
+  // Tło płótna, czyli pierwszy widoczny obraz strony. Bez tego przeglądarka znajduje go dopiero w CSS.
+  preload("/naprawa/l/000.webp", { as: "image", fetchPriority: "high" });
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -159,7 +162,7 @@ export function RepairHero({ children }: { children: ReactNode }) {
         const at = (x: number) => (x * img.naturalWidth) / 1000;
         return createImageBitmap(img, at(BOX.x), at(BOX.y), at(BOX.w), at(BOX.h));
       };
-      img.decode().then(crop).then(
+      return img.decode().then(crop).then(
         (bitmap) => {
           if (gone) return bitmap.close();
           done(bitmap);
@@ -168,8 +171,15 @@ export function RepairHero({ children }: { children: ReactNode }) {
         () => {}, // brakującą klatkę zastępuje najbliższa wczytana
       );
     };
-    for (const i of order)
-      load(`${size}/${String(i).padStart(3, "0")}`, i ? "low" : "high", (img) => (frames[i] = img));
+    // Po kilka naraz: dekodowanie kompletu za jednym razem blokowało słabszy telefon na prawie 2 sekundy.
+    const queue = [...order];
+    const pull = async () => {
+      for (let i = queue.shift(); i !== undefined && !gone; i = queue.shift()) {
+        const at = i;
+        await load(`${size}/${String(at).padStart(3, "0")}`, at ? "low" : "high", (img) => (frames[at] = img));
+      }
+    };
+    for (let n = 0; n < 6; n++) pull();
     if (sharp) {
       load("hd/000", "high", (img) => (still.start = img));
       load("hd/083", "low", (img) => (still.end = img));

@@ -209,8 +209,8 @@ export function CatalogView({ model, typ, sort, dostepne }: Filters) {
           </div>
         ) : (
           <ul className="mt-5 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-12">
-            {found.map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {found.map((p, i) => (
+              <ProductCard key={p.id} product={p} first={i < 3} />
             ))}
           </ul>
         )}
@@ -221,7 +221,8 @@ export function CatalogView({ model, typ, sort, dostepne }: Filters) {
   );
 }
 
-function ProductCard({ product: p }: { product: Product }) {
+/** `first` to karty widoczne od razu, więc ich zdjęcia nie czekają na przewijanie. */
+function ProductCard({ product: p, first }: { product: Product; first: boolean }) {
   const { cart, change } = useCart();
   const plus = useRef<HTMLButtonElement>(null);
   // Na start pierwszy dostępny kolor, żeby karta nie pokazywała braku, gdy inne są na miejscu.
@@ -253,6 +254,8 @@ function ProductCard({ product: p }: { product: Product }) {
           width={800}
           height={800}
           sizes="(min-width: 64rem) 371px, (min-width: 40rem) 50vw, 100vw"
+          loading={first ? "eager" : "lazy"}
+          fetchPriority={first ? "high" : "auto"}
           className={cn("w-full", !available && "opacity-45")}
         />
         <div className="absolute top-4 left-4 flex gap-1.5 text-sm font-medium *:rounded-full *:px-3 *:py-1">
