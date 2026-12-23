@@ -35,11 +35,3 @@ export function summarize(days: Day[], range: Range) {
 
 /** Zmiana w procentach albo null, gdy nie ma z czym porównać. */
 export const change = (now: number, before: number) => (before ? Math.round(((now - before) / before) * 100) : null);
-
-/** Okrągłe podziałki osi od zera, z ostatnią nie niższą niż największa wartość. */
-export function ticks(max: number) {
-  const rough = Math.max(max, 1) / 4;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = Math.max(1, [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough)!);
-  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
-}

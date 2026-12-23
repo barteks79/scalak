@@ -3,6 +3,7 @@ import { ArrowRightIcon, MinusIcon, TrendingDownIcon, TrendingUpIcon } from "luc
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { RankingBars } from "@/components/panel-charts";
 import { Pills } from "@/components/pills";
 import { SalesChart } from "@/components/sales-chart";
 import { db } from "@/db";
@@ -73,6 +74,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
     const product = catalogue.find((p) => p.id === s.id);
     return product ? [{ ...s, name: product.name, category: product.category }] : [];
   });
+  const total = products.reduce((n, p) => n + p.revenue, 0);
   const byCategory = categories
     .map((c) => {
       const own = products.filter((p) => p.category === c.id);
@@ -117,7 +119,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
           <h3 className="text-lg text-muted-foreground">Sprzedaż w&nbsp;złotych</h3>
           <p className="mt-2 text-5xl font-semibold tracking-tight">{formatPrice(now.revenue)}</p>
           <Trend now={now.revenue} before={before.revenue} range={range} />
-          <SalesChart bars={bars} every={{ 7: 1, 30: 5, 84: 3 }[range]} />
+          <SalesChart bars={bars} />
         </section>
         <div className="grid gap-5 sm:max-lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
           <section className={card}>
@@ -132,12 +134,12 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
           </section>
           <section className={cn(card, "sm:max-lg:col-span-2")}>
             <h3 className="text-lg text-muted-foreground">Kategorie</h3>
-            <Ranking rows={byCategory} />
+            <Ranking rows={byCategory} total={total} label="Sprzedaż według kategorii" nameWidth={84} />
           </section>
         </div>
         <section className={cn(card, "lg:col-span-3")}>
           <h3 className="text-lg text-muted-foreground">Najlepiej sprzedają się</h3>
-          <Ranking rows={products.slice(0, 6)} className="lg:grid-cols-2 lg:gap-x-12" />
+          <Ranking rows={products.slice(0, 6)} total={total} label="Najlepiej sprzedające się produkty" nameWidth={128} />
         </section>
       </div>
       <p className="mt-6 max-w-[75ch] text-muted-foreground">
@@ -188,26 +190,23 @@ function Trend({ now, before, range }: { now: number; before: number; range: Ran
 
 function Ranking({
   rows,
-  className,
+  total,
+  ...chart
 }: {
-  rows: { id: string; name: string; pieces: number; revenue: number }[];
-  className?: string;
+  rows: { name: string; pieces: number; revenue: number }[];
+  total: number;
+  label: string;
+  nameWidth: number;
 }) {
-  const most = Math.max(...rows.map((r) => r.revenue), 1);
-  if (rows.length === 0) return <p className="mt-4 text-muted-foreground">W&nbsp;tym okresie nic się nie sprzedało.</p>;
+  if (total === 0) return <p className="mt-4 text-muted-foreground">W&nbsp;tym okresie nic się nie sprzedało.</p>;
   return (
-    <ol className={cn("mt-5 grid gap-4", className)}>
-      {rows.map((r) => (
-        <li key={r.id}>
-          <p className="flex items-baseline justify-between gap-4">
-            <span className="min-w-0">
-              {pl(r.name)} <span className="whitespace-nowrap text-muted-foreground">{r.pieces} szt.</span>
-            </span>
-            <span className="font-medium whitespace-nowrap">{formatPrice(r.revenue)}</span>
-          </p>
-          <span aria-hidden className="mt-1.5 block h-2 rounded-r-[4px] bg-primary" style={{ width: `${(r.revenue / most) * 100}%` }} />
-        </li>
-      ))}
-    </ol>
+    <RankingBars
+      {...chart}
+      rows={rows.map((r) => ({
+        name: pl(r.name),
+        details: `${r.pieces}\u00a0szt., ${Math.round((r.revenue / total) * 100)}% sprzedaży`,
+        revenue: r.revenue,
+      }))}
+    />
   );
 }

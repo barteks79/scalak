@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { change, summarize, ticks } from "./stats.ts";
+import { change, summarize } from "./stats.ts";
 
 const days = (n, value) =>
   Array.from({ length: n }, (_, i) => ({ day: `d${i}`, orders: 1, revenue: value(i) }));
@@ -24,14 +24,4 @@ test("brak sprzedaży nie dzieli przez zero", () => {
   assert.equal(change(100, 0), null);
   assert.equal(change(150, 100), 50);
   assert.equal(change(0, 100), -100);
-});
-
-test("podziałka jest okrągła i mieści największą wartość", () => {
-  assert.deepEqual(ticks(0), [0]);
-  assert.deepEqual(ticks(3), [0, 1, 2, 3]);
-  assert.deepEqual(ticks(1999), [0, 500, 1000, 1500, 2000]);
-  for (const max of [1, 7, 99, 812, 2400, 98_765]) {
-    const all = ticks(max);
-    assert.ok(all.at(-1) >= max && all.length <= 6, `${max}: ${all}`);
-  }
 });
