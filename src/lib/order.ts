@@ -1,5 +1,5 @@
 // Zasady zamówienia wspólne dla formularza i serwera. Serwer sprawdza wszystko jeszcze raz, bo przeglądarce nie można ufać.
-import { variants } from "./products.ts";
+import type { Variant } from "./products.ts";
 import { shop } from "./shop.ts";
 
 /** Klucz to id wariantu, czyli produktu w konkretnym kolorze. */
@@ -20,6 +20,33 @@ export const payments = {
   pobranie: { name: "Przy odbiorze", note: "Gotówką albo kartą" },
 };
 export type PaymentId = keyof typeof payments;
+
+export const statuses = {
+  nowe: "Nowe",
+  realizacja: "W realizacji",
+  wyslane: "Wysłane",
+  zakonczone: "Zakończone",
+  anulowane: "Anulowane",
+};
+export type OrderStatus = keyof typeof statuses;
+/** Zamówienie, którego paczka jeszcze nie wyszła. Tylko takie można anulować. */
+export const OPEN: OrderStatus[] = ["nowe", "realizacja"];
+
+/** Na co można zmienić status. Anulowanie jest ostateczne, bo produkty wracają wtedy do sprzedaży. */
+export const nextStatuses = (status: OrderStatus, delivery: DeliveryId) =>
+  status === "anulowane"
+    ? []
+    : (Object.keys(statuses) as OrderStatus[]).filter(
+        (next) =>
+          next !== status &&
+          (next !== "wyslane" || delivery !== "odbior") &&
+          (next !== "anulowane" || OPEN.includes(status)),
+      );
+
+export function paymentState(payment: PaymentId, status: OrderStatus) {
+  if (status === "anulowane") return payment === "pobranie" ? "Bez płatności" : "Zwrócone";
+  return payment === "pobranie" && status !== "zakonczone" ? "Do zapłaty" : "Opłacone";
+}
 
 const checks = {
   name: (v: string) => (/\S\s+\S/.test(v) ? null : "Wpisz imię i nazwisko."),
@@ -44,18 +71,18 @@ const addressDetails: Record<DeliveryId, Detail[]> = {
 };
 
 /** Zostawia tylko znane produkty w ilości, którą mamy. Koszyk z pamięci przeglądarki może być stary albo uszkodzony. */
-export function cleanCart(raw: unknown): Cart {
+export function cleanCart(raw: unknown, variants: Variant[]): Cart {
   const cart = Object(raw) as Record<string, unknown>;
   return Object.fromEntries(
-    variants.flatMap(({ id, product }) => {
+    variants.flatMap(({ id, stock }) => {
       const wanted = cart[id];
-      const quantity = Number.isInteger(wanted) ? Math.min(wanted as number, product.stock) : 0;
+      const quantity = Number.isInteger(wanted) ? Math.min(wanted as number, stock) : 0;
       return quantity > 0 ? [[id, quantity]] : [];
     }),
   );
 }
 
-export const cartLines = (cart: Cart): OrderLine[] =>
+export const cartLines = (cart: Cart, variants: Variant[]): OrderLine[] =>
   variants.flatMap(({ id, name, product }) =>
     cart[id] > 0 ? [{ id, name, price: product.price, quantity: cart[id] }] : [],
   );
@@ -72,7 +99,7 @@ export type OrderInput = {
 };
 
 /** Zamówienie gotowe do zapisu albo null, gdy coś się nie zgadza. Ceny bierze z oferty, a nie z przeglądarki. */
-export function parseOrder(input: OrderInput) {
+export function parseOrder(input: OrderInput, variants: Variant[]) {
   const { details, delivery, payment, cart, total } = Object(input) as OrderInput;
   if (!Object.hasOwn(deliveries, delivery) || !Object.hasOwn(payments, payment)) return null;
 
@@ -80,7 +107,7 @@ export function parseOrder(input: OrderInput) {
   const given = Object(details) as Details;
   if (required.some((field) => typeof given[field] !== "string" || check(field, given[field]))) return null;
 
-  const items = cartLines(cleanCart(cart));
+  const items = cartLines(cleanCart(cart, variants), variants);
   // Inna kwota to znak, że cena albo stan magazynu zmieniły się w trakcie zamawiania.
   if (items.length === 0 || linesTotal(items) + deliveries[delivery].price !== total) return null;
 

@@ -15,13 +15,14 @@ export function Field({
   label: string;
   name: string;
   hint?: string;
-  validate?: (value: string) => string | null;
+  /** Drugi argument to wartości całego formularza. */
+  validate?: (value: string, all: Record<string, unknown>) => string | null;
   className?: string;
 }) {
   return (
     <FieldPrimitive.Root
       name={name}
-      validate={validate && ((value) => validate(String(value ?? "")))}
+      validate={validate && ((value, all) => validate(String(value ?? ""), all))}
       className={cn("flex flex-col gap-1.5", className)}
     >
       <FieldPrimitive.Label className="font-medium">{label}</FieldPrimitive.Label>

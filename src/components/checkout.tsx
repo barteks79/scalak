@@ -26,7 +26,7 @@ import {
   type OrderLine,
   type PaymentId,
 } from "@/lib/order";
-import { formatPrice, photo } from "@/lib/products";
+import { formatPrice, photo, type Variant } from "@/lib/products";
 import { pl, shop } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
@@ -53,11 +53,13 @@ const BANK_DELAY = 2500;
 
 export function Checkout({
   cart,
+  variants,
   open,
   onClose,
   onOrdered,
 }: {
   cart: Cart;
+  variants: Variant[];
   open: boolean;
   onClose: () => void;
   onOrdered: () => void;
@@ -68,7 +70,7 @@ export function Checkout({
   const [details, setDetails] = useState(empty);
   const [delivery, setDelivery] = useState<DeliveryId>("kurier");
   const [payment, setPayment] = useState<PaymentId>("blik");
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"changed" | "error" | null>(null);
   const [paying, startPaying] = useTransition();
   /** Złożone zamówienie. Koszyk jest już wtedy pusty, więc podsumowanie bierze produkty stąd. */
   const [placed, setPlaced] = useState<{ id: number; lines: OrderLine[] } | null>(null);
@@ -89,7 +91,7 @@ export function Checkout({
   }
 
   const step = placed ? DONE : user ? form : 0;
-  const lines = placed?.lines ?? cartLines(cart);
+  const lines = placed?.lines ?? cartLines(cart, variants);
   const total = linesTotal(lines) + deliveries[delivery].price;
 
   // Po zmianie etapu fokus idzie na nowy tytuł, więc czytnik ekranu go czyta, a okno przewija się na górę.
@@ -97,15 +99,13 @@ export function Checkout({
   useEffect(() => title.current?.focus(), [step, paying]);
 
   const pay = () => {
-    setFailed(false);
+    setFailed(null);
     startPaying(async () => {
       // Kod BLIK i dane karty nie opuszczają przeglądarki, na serwer idzie tylko wybrany sposób płatności.
-      const [id] = await Promise.all([
-        placeOrder({ details, delivery, payment, cart, total }).catch(() => null),
-        payment !== "pobranie" && new Promise((done) => setTimeout(done, BANK_DELAY)),
-      ]);
-      if (id === null) {
-        setFailed(true);
+      if (payment !== "pobranie") await new Promise((done) => setTimeout(done, BANK_DELAY));
+      const id = await placeOrder({ details, delivery, payment, cart, total }).catch(() => null);
+      if (typeof id !== "number") {
+        setFailed(id ?? "error");
         // Powodem może być wygasła sesja. Wtedy okno samo wraca do logowania.
         return refetchSession();
       }
@@ -196,7 +196,11 @@ export function Checkout({
             <Form key="platnosc" onFormSubmit={pay} className={formLayout}>
               {failed && (
                 <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-destructive">
-                  Nie udało się złożyć zamówienia i&nbsp;nic nie zostało pobrane. Spróbuj ponownie za chwilę.
+                  {failed === "error"
+                    ? "Nie udało się złożyć zamówienia i nic nie zostało pobrane. Spróbuj ponownie za chwilę."
+                    : lines.length > 0
+                      ? "Cena albo dostępność właśnie się zmieniła. Sprawdź podsumowanie i zamów ponownie."
+                      : "Ostatnie sztuki właśnie się sprzedały, więc koszyk jest pusty. Nic nie zostało pobrane."}
                 </p>
               )}
               <Choice label="Sposób płatności" name="payment" options={payments} value={payment} onChange={setPayment} />
@@ -229,7 +233,7 @@ export function Checkout({
               <Summary lines={lines} delivery={delivery} total={total} className="rounded-xl bg-muted p-4 md:hidden" />
               <Actions>
                 {back}
-                <Button type="submit" size="xl">
+                <Button type="submit" size="xl" disabled={lines.length === 0}>
                   {payment === "pobranie" ? "Zamawiam za" : "Zamawiam i płacę"} {formatPrice(total)}
                 </Button>
               </Actions>

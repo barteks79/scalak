@@ -13,7 +13,8 @@ Strona serwisu sprzętu Apple ze sklepem z akcesoriami. To projekt koncepcyjny: 
 - **Katalog akcesoriów** z filtrem po modelu urządzenia, kategoriami, promocjami, sortowaniem i wyszukiwarką, która pomija polskie znaki.
 - **Koszyk**, który pilnuje stanu magazynowego i przetrwa odświeżenie strony.
 - **Zamówienie w pięciu etapach**: konto, dane, dostawa, płatność i potwierdzenie. Kto jest już zalogowany, zaczyna od danych. Płatność jest udawana, a zamówienie zapisuje się w bazie. Serwer liczy kwotę sam i odrzuca zamówienie, w którym coś się nie zgadza.
-- **Dwa konta pokazowe**, klient i administrator. Rejestracji nie ma, a formularz logowania sam wpisuje dane wybranego konta. Klient ma w `/profil` swoje zamówienia, administrator widzi w `/panel` zamówienia wszystkich.
+- **Dwa konta pokazowe**, klient i administrator. Rejestracji nie ma, a formularz logowania sam wpisuje dane wybranego konta. Klient ma w `/profil` swoje zamówienia i ich statusy.
+- **Panel administratora** (`/panel`): sprzedaż z wykresem i porównaniem z poprzednim okresem, najlepiej sprzedające się produkty, statusy i anulowanie zamówień oraz edycja cen, promocji i stanów. Zmiana od razu działa w sklepie, a zamówienie zdejmuje sztuki ze stanu.
 
 ![Sekcja z czterema etapami naprawy](docs/etapy.webp)
 
@@ -29,7 +30,7 @@ Potrzebny jest działający Docker.
 pnpm install
 cp .env.example .env.local   # i wpisz własny BETTER_AUTH_SECRET
 pnpm db:start                # lokalne Supabase
-pnpm db:setup                # migracje i konta pokazowe
+pnpm db:setup                # migracje, konta, oferta i przykładowe zamówienia
 pnpm dev
 ```
 
@@ -39,7 +40,7 @@ Strona działa pod adresem [localhost:3000](http://localhost:3000), a podgląd b
 pnpm test
 ```
 
-Po zmianie `src/db/schema.ts` nową migrację tworzy `pnpm exec drizzle-kit generate`.
+Ceny i stany są w bazie, więc `pnpm build` też jej potrzebuje. Po zmianie `src/db/schema.ts` nową migrację tworzy `pnpm exec drizzle-kit generate`.
 
 ## Zdjęcia i znaki towarowe
 

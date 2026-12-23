@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,23 +6,24 @@ import { Suspense } from "react";
 import { Orders } from "@/components/orders";
 import { SignOut } from "@/components/sign-out";
 import { buttonVariants } from "@/components/ui/button";
+import { orders } from "@/db/schema";
 import { roles } from "@/lib/accounts";
 import { getUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Profil" };
 
-export default function ProfilePage() {
+export default function ProfilePage({ searchParams }: PageProps<"/profil">) {
   return (
     <div className="wrap py-8 lg:py-14">
       <Suspense fallback={<p className="text-muted-foreground">Ładowanie profilu…</p>}>
-        <Profile />
+        <Profile searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Profile() {
+async function Profile({ searchParams }: Pick<PageProps<"/profil">, "searchParams">) {
   const user = await getUser();
   if (!user) redirect("/logowanie");
 
@@ -44,7 +46,12 @@ async function Profile() {
         </div>
       </div>
       <h2 className="mt-12 text-2xl lg:text-3xl">Twoje zamówienia</h2>
-      <Orders of={user.id} />
+      <Orders
+        where={eq(orders.userId, user.id)}
+        page={(await searchParams).strona}
+        href={(page) => `/profil?strona=${page}`}
+        empty="Nie ma jeszcze zamówień. Złóż pierwsze w sklepie."
+      />
     </>
   );
 }

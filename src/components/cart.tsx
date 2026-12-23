@@ -17,7 +17,16 @@ import {
 } from "@/components/ui/sheet";
 import { blues } from "@/lib/dots";
 import { cleanCart, type Cart } from "@/lib/order";
-import { countLabel, formatPrice, photo, variants } from "@/lib/products";
+import {
+  countLabel,
+  formatPrice,
+  photo,
+  variantsOf,
+  withOffer,
+  type Offer,
+  type Product,
+  type Variant,
+} from "@/lib/products";
 import { pl } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
@@ -31,9 +40,9 @@ const read = () => {
     return memory;
   }
 };
-const parse = (json: string) => {
+const parse = (json: string, variants: Variant[]) => {
   try {
-    return cleanCart(JSON.parse(json));
+    return cleanCart(JSON.parse(json), variants);
   } catch {
     return {};
   }
@@ -52,6 +61,9 @@ const subscribe = (listener: () => void) => {
 };
 
 const CartContext = createContext<{
+  /** Katalog z aktualnymi cenami i stanami. */
+  products: Product[];
+  variants: Variant[];
   cart: Cart;
   change: (id: string, by: number) => void;
   clear: () => void;
@@ -64,15 +76,19 @@ export function useCart() {
   return value;
 }
 
-export function CartProvider({ children }: { children: ReactNode }) {
-  const cart = parse(useSyncExternalStore(subscribe, read, () => "{}"));
+export function CartProvider({ offer, children }: { offer: Offer; children: ReactNode }) {
+  const products = withOffer(offer);
+  const variants = products.flatMap(variantsOf);
+  const cart = parse(useSyncExternalStore(subscribe, read, () => "{}"), variants);
   const [adds, setAdds] = useState(0);
   const change = (id: string, by: number) => {
-    const now = parse(read());
-    write(cleanCart({ ...now, [id]: (now[id] ?? 0) + by }));
+    const now = parse(read(), variants);
+    write(cleanCart({ ...now, [id]: (now[id] ?? 0) + by }, variants));
     if (by > 0) setAdds((n) => n + 1);
   };
-  return <CartContext value={{ cart, change, clear: () => write({}), adds }}>{children}</CartContext>;
+  return (
+    <CartContext value={{ products, variants, cart, change, clear: () => write({}), adds }}>{children}</CartContext>
+  );
 }
 
 /** Fala kwadracików jak w tle strony głównej, tylko drobniejsza. Rozchodzi się raz od krawędzi przycisku. */
@@ -162,7 +178,7 @@ function RollingCount({ value }: { value: number }) {
 }
 
 export function CartButton() {
-  const { cart, change, clear, adds } = useCart();
+  const { variants, cart, change, clear, adds } = useCart();
   const lines = variants.filter((v) => cart[v.id] > 0);
   const count = lines.reduce((sum, v) => sum + cart[v.id], 0);
   const total = lines.reduce((sum, v) => sum + cart[v.id] * v.product.price, 0);
@@ -217,7 +233,7 @@ export function CartButton() {
                     <MinusIcon />
                   </Button>
                   <span className="w-6 text-center">{cart[v.id]}</span>
-                  <Button variant="ghost" className="size-11" aria-label={`Dodaj sztukę: ${v.name}`} disabled={cart[v.id] >= v.product.stock} onClick={() => change(v.id, 1)}>
+                  <Button variant="ghost" className="size-11" aria-label={`Dodaj sztukę: ${v.name}`} disabled={cart[v.id] >= v.stock} onClick={() => change(v.id, 1)}>
                     <PlusIcon />
                   </Button>
                 </div>
@@ -241,7 +257,7 @@ export function CartButton() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
-      <Checkout cart={cart} open={view === "checkout"} onClose={() => setView(null)} onOrdered={clear} />
+      <Checkout cart={cart} variants={variants} open={view === "checkout"} onClose={() => setView(null)} onOrdered={clear} />
     </>
   );
 }

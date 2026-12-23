@@ -36,6 +36,7 @@ import {
   discount,
   families,
   findProducts,
+  isAvailable,
   isLow,
   models,
   photo,
@@ -87,8 +88,9 @@ const deviceNames: Record<string, string> = {
 };
 
 export function CatalogView({ model, typ, sort, dostepne }: Filters) {
+  const { products } = useCart();
   const [query, setQuery] = useState("");
-  const found = findProducts(model, typ, sort, query, dostepne === "tak");
+  const found = findProducts(products, model, typ, sort, query, dostepne === "tak");
   const chosen = models.find((m) => m.id === model);
   const tab = tabs.find((t) => t.id === typ)?.id ?? ALL;
   const trigger = "gap-2 bg-card px-3.5 text-base font-medium data-[size=default]:h-11 max-sm:w-full";
@@ -222,7 +224,8 @@ export function CatalogView({ model, typ, sort, dostepne }: Filters) {
 function ProductCard({ product: p }: { product: Product }) {
   const { cart, change } = useCart();
   const plus = useRef<HTMLButtonElement>(null);
-  const [color, setColor] = useState(p.colors?.[0]);
+  // Na start pierwszy dostępny kolor, żeby karta nie pokazywała braku, gdy inne są na miejscu.
+  const [color, setColor] = useState(p.colors?.find((c) => variant(p, c).stock > 0) ?? p.colors?.[0]);
   const v = variant(p, color);
   const inCart = cart[v.id] ?? 0;
   // Id, a nie tak/nie: po zmianie koloru w trakcie animacji znaczek nie przechodzi na inny wariant.
@@ -235,8 +238,8 @@ function ProductCard({ product: p }: { product: Product }) {
     setAdded(v.id);
     setTimeout(() => setAdded((id) => (id === v.id ? null : id)), 900);
   };
-  const available = p.stock > 0;
-  const badge = !available ? "Brak w magazynie" : isLow(p) && "Ostatnie sztuki";
+  const available = v.stock > 0;
+  const badge = available ? isLow(v) && "Ostatnie sztuki" : isAvailable(p) ? "Brak tego koloru" : "Brak w magazynie";
 
   const round =
     "size-12 rounded-full bg-transparent hover:bg-white/15 focus-visible:ring-white/70 focus-visible:ring-inset [&_svg]:size-5!";
@@ -289,7 +292,7 @@ function ProductCard({ product: p }: { product: Product }) {
               confirming ? "bg-green-600" : "bg-primary",
             )}
           >
-            <Button ref={plus} className={round} disabled={inCart >= p.stock && !confirming} onClick={add}>
+            <Button ref={plus} className={round} disabled={inCart >= v.stock && !confirming} onClick={add}>
               <span aria-hidden className="grid *:col-start-1 *:row-start-1 *:transition *:duration-300">
                 <PlusIcon className={cn(confirming && "scale-0 rotate-90 opacity-0")} />
                 <CheckIcon

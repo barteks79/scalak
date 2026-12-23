@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cartLines, check, cleanCart, linesTotal, parseOrder, shortName } from "./order.ts";
+import * as rules from "./order.ts";
+import { catalogue, variantsOf } from "./products.ts";
+
+const { check, linesTotal, nextStatuses, paymentState, shortName } = rules;
+const variants = catalogue.flatMap(variantsOf);
+const cartLines = (cart) => rules.cartLines(cart, variants);
+const cleanCart = (raw) => rules.cleanCart(raw, variants);
+const parseOrder = (input) => rules.parseOrder(input, variants);
 
 const details = {
   name: " Jan Kowalski ",
@@ -61,4 +68,19 @@ test("panel skraca nazwisko do inicjału", () => {
   assert.equal(shortName("Jan Kowalski"), "Jan K.");
   assert.equal(shortName(" Anna Maria Nowak-Lis "), "Anna N.");
   assert.equal(shortName("Jan"), "Jan");
+});
+
+test("anulować można tylko przed wysyłką i nie da się tego cofnąć", () => {
+  assert.deepEqual(nextStatuses("nowe", "kurier"), ["realizacja", "wyslane", "zakonczone", "anulowane"]);
+  assert.deepEqual(nextStatuses("realizacja", "odbior"), ["nowe", "zakonczone", "anulowane"]);
+  assert.deepEqual(nextStatuses("wyslane", "kurier"), ["nowe", "realizacja", "zakonczone"]);
+  assert.deepEqual(nextStatuses("anulowane", "kurier"), []);
+});
+
+test("płatność przy odbiorze jest opłacona dopiero po zakończeniu", () => {
+  assert.equal(paymentState("pobranie", "wyslane"), "Do zapłaty");
+  assert.equal(paymentState("pobranie", "zakonczone"), "Opłacone");
+  assert.equal(paymentState("pobranie", "anulowane"), "Bez płatności");
+  assert.equal(paymentState("blik", "nowe"), "Opłacone");
+  assert.equal(paymentState("blik", "anulowane"), "Zwrócone");
 });
