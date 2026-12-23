@@ -83,7 +83,7 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
         <Icon aria-hidden data-icon="inline-start" />
         {compare ? "Ukryj" : "Pokaż"} poprzedni okres
       </Button>
-      <ChartContainer config={sales} className={cn(base, "mt-6 h-64 lg:h-104")}>
+      <ChartContainer config={sales} initialDimension={{ width: 240, height: 256 }} className={cn(base, "mt-6 h-64 lg:h-104")}>
         <AreaChart data={points} aria-label="Wykres sprzedaży" margin={{ left: 0, right: 28, top: 8, bottom: 0 }}>
           <defs>
             <linearGradient id="sales-fill" x1="0" y1="0" x2="0" y2="1">
@@ -157,7 +157,7 @@ export function CategoryPie({ rows }: { rows: (Row & { id: CategoryId })[] }) {
   return (
     <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
       {/* Czytnik ekranu dostaje listę obok, z tymi samymi liczbami. */}
-      <ChartContainer aria-hidden config={categoryColors} className="aspect-square size-40 shrink-0">
+      <ChartContainer aria-hidden config={categoryColors} initialDimension={{ width: 160, height: 160 }} className="aspect-square size-40 shrink-0">
         <PieChart accessibilityLayer={false} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
           <ChartTooltip
             content={
