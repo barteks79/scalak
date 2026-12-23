@@ -16,7 +16,7 @@ const messages: Record<number, string> = {
 };
 
 /** Po zalogowaniu przenosi do panelu albo profilu. Ze `stay` zostaje tam, gdzie jest, np. w oknie zamówienia. */
-export function LoginForm({ stay = false }: { stay?: boolean }) {
+export function LoginForm({ stay = false, onChoose }: { stay?: boolean; onChoose?: (role: Role) => void }) {
   const router = useRouter();
   const [{ email, password }, setLogin] = useState(demoAccounts.customer);
   const [problem, setProblem] = useState<string | null>(null);
@@ -47,7 +47,10 @@ export function LoginForm({ stay = false }: { stay?: boolean }) {
           name="account"
           options={roles}
           value={chosen}
-          onChange={(role) => setLogin(demoAccounts[role])}
+          onChange={(role) => {
+            setLogin(demoAccounts[role]);
+            onChoose?.(role);
+          }}
         />
       </div>
       <Field
