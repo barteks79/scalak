@@ -56,6 +56,11 @@
   --accent-foreground: #1e2f3d;
   --destructive: #b3261e;
   --border: #dbe3ea;
+  /* Kategorie na wykresie. Każda para różni się też przy daltonizmie. */
+  --chart-1: #1c74ab;
+  --chart-2: #2fc4a0;
+  --chart-3: #e39a2d;
+  --chart-4: #b58af0;
   --input: #8494a3;
   --ring: #1c74ab;
   --navy: #304858;

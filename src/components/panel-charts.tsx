@@ -2,7 +2,7 @@
 
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, usePlotArea, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, usePlotArea, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import {
   ChartContainer,
@@ -12,7 +12,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { formatPrice } from "@/lib/products";
+import { formatPrice, type CategoryId } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
 const number = new Intl.NumberFormat("pl-PL");
@@ -143,11 +143,70 @@ export function SalesArea({ points }: { points: SalesPoint[] }) {
   );
 }
 
+type Row = { name: string; pieces: number; revenue: number; share: number };
+
+// Kolor należy do kategorii, więc nie zmienia się razem z kolejnością.
+const categoryColors = {
+  sluchawki: { color: "var(--chart-1)" },
+  pokrowce: { color: "var(--chart-2)" },
+  przewody: { color: "var(--chart-3)" },
+  ladowarki: { color: "var(--chart-4)" },
+} satisfies Record<CategoryId, { color: string }>;
+
+export function CategoryPie({ rows }: { rows: (Row & { id: CategoryId })[] }) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-4">
+      {/* Czytnik ekranu dostaje listę obok, z tymi samymi liczbami. */}
+      <ChartContainer aria-hidden config={categoryColors} className="aspect-square size-40 shrink-0">
+        <PieChart accessibilityLayer={false} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                hideLabel
+                className="text-sm"
+                formatter={(_, name, item) => (
+                  <span>
+                    {name}, <span className="font-medium">{item.payload.pieces}&nbsp;szt.</span>
+                  </span>
+                )}
+              />
+            }
+          />
+          <Pie
+            data={rows.map((r) => ({ ...r, fill: `var(--color-${r.id})` }))}
+            dataKey="revenue"
+            nameKey="name"
+            outerRadius="100%"
+            startAngle={90}
+            endAngle={-270}
+            stroke="var(--background)"
+            strokeWidth={2}
+            rootTabIndex={-1}
+            animationBegin={0}
+            animationDuration={DRAW}
+          />
+        </PieChart>
+      </ChartContainer>
+      <ul className="grid flex-1 basis-28 grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3">
+        {rows.map((r) => (
+          <li key={r.id} className="flex gap-2">
+            <span className="mt-1.5 size-3 shrink-0 rounded-[3px]" style={{ backgroundColor: categoryColors[r.id].color }} />
+            <span>
+              <span className="block font-medium">{r.name}</span>
+              <span className="block text-sm text-muted-foreground">
+                {formatPrice(r.revenue)}, {r.share}%
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 const ranking = { revenue: { label: "Sprzedaż", color: "var(--primary)" } } satisfies ChartConfig;
 
-export type RankingRow = { name: string; details: string; revenue: number };
-
-export function RankingBars({ rows, label, nameWidth }: { rows: RankingRow[]; label: string; nameWidth: number }) {
+export function RankingBars({ rows, label, nameWidth }: { rows: Row[]; label: string; nameWidth: number }) {
   return (
     <ChartContainer config={ranking} className={cn(base, "mt-4")} style={{ height: rows.length * 48 }}>
       <BarChart data={rows} layout="vertical" aria-label={label} margin={{ left: 0, right: 76, top: 0, bottom: 0 }}>
@@ -170,7 +229,9 @@ export function RankingBars({ rows, label, nameWidth }: { rows: RankingRow[]; la
               formatter={(value, _, item) => (
                 <span>
                   <span className="font-medium">{formatPrice(Number(value))}</span>
-                  <span className="text-muted-foreground">, {item.payload.details}</span>
+                  <span className="text-muted-foreground">
+                    , {item.payload.pieces}&nbsp;szt., {item.payload.share}% sprzedaży
+                  </span>
                 </span>
               )}
             />
