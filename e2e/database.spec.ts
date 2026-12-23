@@ -1,0 +1,144 @@
+// Tryb z zapisem do bazy (DATABASE_WRITES=true), taki jak lokalnie.
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn } from "./helpers.ts";
+
+/** Pole ze stanem produktu bez kolorów, w otwartym oknie edycji. */
+async function stockOf(page: Page, product: string) {
+  await page.goto("/panel/oferta");
+  await page.getByRole("button", { name: new RegExp(`Edytuj ?: ${product}$`) }).click();
+  return page.getByRole("dialog").getByLabel("Razem");
+}
+
+test("zamówienie zdejmuje sztuki ze stanu, a anulowanie je oddaje", async ({ page, browser }) => {
+  const admin = await browser.newPage({ baseURL: baseURL() });
+  await signIn(admin, "admin");
+  await expect(await stockOf(admin, "AirPods 5")).toHaveValue("9");
+
+  await signIn(page, "customer");
+  await addToCart(page, "AirPods 5");
+  await openCheckout(page);
+  const number = await finishOrder(page);
+  await expect(await stockOf(admin, "AirPods 5")).toHaveValue("8");
+
+  await admin.goto("/panel/zamowienia");
+  await expect(admin.getByText("Wersja pokazowa.")).toHaveCount(0);
+  await admin.getByRole("combobox", { name: `Status zamówienia ${number}` }).click();
+  await admin.getByRole("option", { name: "Anulowane" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: /^Anuluj/ }).click();
+  await expect(orderRow(admin, number)).toContainText("Anulowane");
+  await expect(await stockOf(admin, "AirPods 5")).toHaveValue("9");
+  await page.goto("/profil");
+  await expect(orderRow(page, number)).toContainText("Anulowane");
+});
+
+test("gdy cena zmieni się w trakcie, klient widzi nową kwotę i musi ją potwierdzić", async ({ page, browser }) => {
+  await signIn(page, "customer");
+  await addToCart(page, "Ładowarka 70 W");
+  const dialog = await openCheckout(page);
+  await dialog.getByRole("button", { name: "Wstaw przykładowe" }).click();
+  await dialog.getByRole("button", { name: "Dalej" }).click();
+  await dialog.getByRole("radio", { name: /Odbiór w serwisie/ }).check();
+  await dialog.getByRole("button", { name: "Dalej" }).click();
+  await dialog.getByRole("radio", { name: /Przy odbiorze/ }).check();
+
+  const admin = await browser.newPage({ baseURL: baseURL() });
+  await signIn(admin, "admin");
+  await stockOf(admin, "Ładowarka 70 W");
+  await admin.getByRole("dialog").getByLabel("Cena w złotych").fill("259");
+  await admin.getByRole("dialog").getByRole("button", { name: "Zapisz" }).click();
+  await expect(admin.getByRole("dialog")).toBeHidden();
+
+  await dialog.getByRole("button", { name: "Zamawiam za 239 zł" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Zamawiam za 259 zł" }).click();
+  await expect(dialog.getByText(/^SC-\d+$/)).toBeVisible({ timeout: 15_000 });
+});
+
+test("ostatnią sztukę kupi tylko jedna z dwóch osób", async ({ browser }) => {
+  const admin = await browser.newPage({ baseURL: baseURL() });
+  await signIn(admin, "admin");
+  await (await stockOf(admin, "Ładowarka 35 W")).fill("1");
+  await admin.getByRole("dialog").getByRole("button", { name: "Zapisz" }).click();
+  await expect(admin.getByRole("dialog")).toBeHidden();
+
+  const buyers = await Promise.all([1, 2].map(() => browser.newPage({ baseURL: baseURL() })));
+  const results = await Promise.all(
+    buyers.map(async (page) => {
+      await signIn(page, "customer");
+      await addToCart(page, "Ładowarka 35 W");
+      const dialog = await openCheckout(page);
+      await dialog.getByRole("button", { name: "Wstaw przykładowe" }).click();
+      await dialog.getByRole("button", { name: "Dalej" }).click();
+      await dialog.getByRole("radio", { name: /Odbiór w serwisie/ }).check();
+      await dialog.getByRole("button", { name: "Dalej" }).click();
+      await dialog.getByRole("radio", { name: /Przy odbiorze/ }).check();
+      return dialog;
+    }),
+  );
+  await Promise.all(results.map((dialog) => dialog.getByRole("button", { name: /^Zamawiam za/ }).click()));
+  await Promise.all(
+    results.map((dialog) => expect(dialog.getByText(/^SC-\d+$/).or(dialog.getByRole("alert"))).toBeVisible({ timeout: 15_000 })),
+  );
+  const bought = await Promise.all(results.map((dialog) => dialog.getByText(/^SC-\d+$/).count()));
+  expect(bought.sort()).toEqual([0, 1]);
+  await expect(await stockOf(admin, "Ładowarka 35 W")).toHaveValue("0");
+});
+
+/** Zapytanie, którym strona wywołała akcję serwera. */
+const nextAction = (page: Page) => page.waitForRequest((request) => !!request.headers()["next-action"]);
+/** Wysyła to samo zapytanie jako ktoś inny albo ze zmienioną treścią. */
+const replay = (page: Page, request: Request, { body = request.postData() ?? "", origin = baseURL() } = {}) =>
+  page.request.post(request.url(), {
+    data: body,
+    headers: { "next-action": request.headers()["next-action"], "content-type": request.headers()["content-type"], accept: "text/x-component", origin },
+    maxRedirects: 0,
+  });
+
+test("akcji panelu nie wykona gość, klient ani obca strona", async ({ page, browser }) => {
+  const admin = await browser.newPage({ baseURL: baseURL() });
+  await signIn(admin, "admin");
+  await stockOf(admin, "Ładowarka 20 W");
+  const price = admin.getByRole("dialog").getByLabel("Cena w złotych");
+  await price.fill("88");
+  const [save] = await Promise.all([nextAction(admin), admin.getByRole("dialog").getByRole("button", { name: "Zapisz" }).click()]);
+  await expect(admin.getByRole("dialog")).toBeHidden();
+  const cheap = save.postData()!.replace("88", "1");
+
+  const guest = await browser.newPage({ baseURL: baseURL() });
+  await signIn(page, "customer");
+  await replay(guest, save, { body: cheap });
+  await replay(page, save, { body: cheap });
+  expect((await replay(admin, save, { body: cheap, origin: "https://obca-strona.example" })).ok()).toBe(false);
+  await stockOf(admin, "Ładowarka 20 W");
+  await expect(price).toHaveValue("88");
+
+  // Zapytanie jest poprawne: administrator może je powtórzyć, a zła cena i tak nie przejdzie.
+  await replay(admin, save, { body: save.postData()!.replace("88", "-1") });
+  await stockOf(admin, "Ładowarka 20 W");
+  await expect(price).toHaveValue("88");
+  await replay(admin, save, { body: save.postData()!.replace("88", "99") });
+  await stockOf(admin, "Ładowarka 20 W");
+  await expect(price).toHaveValue("99");
+});
+
+test("serwer nie przyjmuje zamówienia ze zmienioną kwotą, ilością ani bez logowania", async ({ page, browser }) => {
+  await signIn(page, "customer");
+  await addToCart(page, "Przewód USB-C do Lightning");
+  await openCheckout(page);
+  const [[order]] = await Promise.all([Promise.all([nextAction(page)]), finishOrder(page)]);
+  const body = order.postData()!;
+  expect(body).toContain('"total":49');
+  const admin = await browser.newPage({ baseURL: baseURL() });
+  await signIn(admin, "admin");
+  await expect(await stockOf(admin, "Przewód USB-C do Lightning")).toHaveValue("26");
+
+  const guest = await browser.newPage({ baseURL: baseURL() });
+  await replay(guest, order);
+  await replay(page, order, { body: body.replace('"total":49', '"total":1') });
+  await replay(page, order, { body: body.replace('"kabel-lightning":1', '"kabel-lightning":-1') });
+  await replay(page, order, { body: body.replace('"kabel-lightning":1', '"kabel-lightning":0.5') });
+  await expect(await stockOf(admin, "Przewód USB-C do Lightning")).toHaveValue("26");
+  // Niezmienione zapytanie przechodzi, więc powyższe odmowy nie biorą się z błędu w teście.
+  await replay(page, order);
+  await expect(await stockOf(admin, "Przewód USB-C do Lightning")).toHaveValue("25");
+});
