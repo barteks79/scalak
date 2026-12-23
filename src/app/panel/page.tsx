@@ -62,7 +62,7 @@ export default function OverviewPage({ searchParams }: PageProps<"/panel">) {
 async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParams">) {
   await requireAdmin();
   const asked = Number((await searchParams).dni);
-  const range: Range = asked in ranges ? (asked as Range) : 30;
+  const range: Range = asked in ranges ? (asked as Range) : 7;
 
   const source = await visibleOrders();
   const [days, sold, open, offer] = await Promise.all([
