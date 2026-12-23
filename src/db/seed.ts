@@ -1,13 +1,13 @@
 // Zakłada konta pokazowe, ofertę i przykładową historię zamówień. Można uruchamiać wiele razy. Uruchomienie: pnpm db:setup
 import { betterAuth } from "better-auth";
 import { eq, inArray, lte, min } from "drizzle-orm";
-import { db } from "../src/db/index.ts";
-import { orders, products, stock, user } from "../src/db/schema.ts";
-import { demoAccounts, type Role } from "../src/lib/accounts.ts";
-import { auth } from "../src/lib/auth.ts";
-import { cartLines, deliveries, linesTotal, type DeliveryId, type OrderStatus, type PaymentId } from "../src/lib/order.ts";
-import { catalogue, variantsOf } from "../src/lib/products.ts";
-import { DEMO_ORDERS } from "../src/lib/stats.ts";
+import { db } from "./index.ts";
+import { orders, products, stock, user } from "./schema.ts";
+import { demoAccounts, type Role } from "../lib/accounts.ts";
+import { auth } from "../lib/auth.ts";
+import { cartLines, deliveries, linesTotal, type DeliveryId, type OrderStatus, type PaymentId } from "../lib/order.ts";
+import { catalogue, variantsOf } from "../lib/products.ts";
+import { DEMO_ORDERS } from "../lib/stats.ts";
 
 // Ta sama konfiguracja, tylko z rejestracją, której aplikacja nie wystawia.
 const { api } = betterAuth({ ...auth.options, emailAndPassword: { enabled: true } });

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { addToCart } from "./helpers.ts";
+import { expect } from "@playwright/test";
+import { addToCart, ready, test } from "./helpers.ts";
 
 test("filtry zapisują się w adresie i działają po odświeżeniu", async ({ page }) => {
   await page.goto("/akcesoria");
@@ -15,13 +15,10 @@ test("filtry zapisują się w adresie i działają po odświeżeniu", async ({ p
 test("wyszukiwarka znajduje bez polskich znaków i mówi, gdy nic nie pasuje", async ({ page }) => {
   await page.goto("/akcesoria");
   const search = page.getByRole("searchbox", { name: "Szukaj akcesoriów" });
-  // Tekst wpisany, zanim strona zacznie działać, nie filtruje, a test bywa szybszy od człowieka.
-  await expect(async () => {
-    await search.clear();
-    await search.fill("ladowarka 20");
-    await expect(page.getByRole("heading", { name: "AirPods Max" })).toHaveCount(0, { timeout: 1000 });
-  }).toPass();
+  await ready(search);
+  await search.fill("ladowarka 20");
   await expect(page.getByRole("heading", { name: "Ładowarka 20 W" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AirPods Max" })).toHaveCount(0);
   await search.fill("lodówka");
   await expect(page.getByText("Nic nie pasuje do tych filtrów.")).toBeVisible();
   await page.getByRole("button", { name: "Pokaż inne akcesoria" }).click();

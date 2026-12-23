@@ -5,7 +5,7 @@ const server = (mode: "public" | "database", port: number) => {
   const url = `http://localhost:${port}`;
   return {
     url,
-    command: `node e2e/prepare.ts && drizzle-kit migrate && node scripts/seed.ts && next build && next start -p ${port}`,
+    command: `node e2e/prepare.ts && drizzle-kit migrate && node src/db/seed.ts && next build && next start -p ${port}`,
     timeout: 180_000,
     env: {
       DATABASE_URL: `postgresql://postgres:postgres@127.0.0.1:54322/scalak_e2e_${mode}`,

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./helpers.ts";
 
 test("przewijanie naprawia telefon i wczytuje wszystkie klatki", async ({ page }) => {
   const frames = new Set<string>();
