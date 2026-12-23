@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   // 84 klatki telefonu: przez 20 minut przeglądarka nie pyta o nie serwera.
   headers: async () => [
     { source: "/naprawa/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=1200" }] },
+    // Tylko next dev: adres CSS się nie zmienia, więc Safari pokazywało stare style po edycji.
+    ...(process.env.NODE_ENV === "development"
+      ? [{ source: "/_next/static/:path*.css", headers: [{ key: "Cache-Control", value: "no-store" }] }]
+      : []),
   ],
   turbopack: {
     rules: {
