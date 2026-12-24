@@ -6,7 +6,7 @@ test("klient loguje się jednym kliknięciem i nie wejdzie do panelu", async ({ 
   await ready(page.getByLabel("Hasło"));
   await page.getByRole("button", { name: "Zaloguj się" }).click();
   await expect(page).toHaveURL("/profil");
-  await expect(page.getByText("Jan Kowalski")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jan Kowalski" })).toBeVisible();
   // Przykładowe zamówienia tego konta.
   await expect(page.getByRole("row").filter({ hasText: "SC-" })).toHaveCount(5);
   await page.goto("/panel");
