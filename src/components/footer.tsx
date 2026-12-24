@@ -51,7 +51,7 @@ const notch =
 
 export function Footer() {
   return (
-    <footer id="kontakt" className="wrap scroll-mt-20 pt-18 pb-6 lg:pt-28 lg:pb-10">
+    <footer className="wrap pt-18 pb-6 lg:pt-28 lg:pb-10">
       <div
         data-reveal
         className="relative rounded-(--r) bg-primary px-5 pt-36 pb-7 text-white [--r:1.65rem] lg:px-12 lg:pt-12 lg:pb-9"

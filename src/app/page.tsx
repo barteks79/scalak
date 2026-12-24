@@ -2,6 +2,7 @@ import { ArrowRightIcon, WrenchIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { About } from "@/components/about";
+import { Contact } from "@/components/contact";
 import { RepairHero } from "@/components/repair-hero";
 import { Repairs } from "@/components/repairs";
 import { Reveal } from "@/components/reveal";
@@ -127,6 +128,10 @@ export default function Home() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section id="kontakt" className={section}>
+        <Contact />
       </section>
     </>
   );

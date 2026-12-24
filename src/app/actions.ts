@@ -5,13 +5,14 @@ import { TransactionRollbackError } from "drizzle-orm/errors";
 import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { db } from "@/db";
-import { orders, stock } from "@/db/schema";
+import { messages, orders, stock } from "@/db/schema";
 import { readVisitor, savesToDatabase, writeVisitor } from "@/lib/demo";
+import { parseMessage, type MessageInput } from "@/lib/message";
 import { OFFER_TAG, readOffer } from "@/lib/offer";
 import { parseOrder, shortName, type OrderInput } from "@/lib/order";
 import { variantsOf, withOffer, type Offer } from "@/lib/products";
 import { getUser } from "@/lib/session";
-import { moveStock, OFFER_COOKIE, ORDERS_COOKIE } from "@/lib/visitor";
+import { MESSAGES_COOKIE, moveStock, OFFER_COOKIE, ORDERS_COOKIE } from "@/lib/visitor";
 
 /** Zwraca numer zamówienia, "changed", gdy nie zgadza się cena albo stan, lub null, gdy nikt nie jest zalogowany. */
 // shortcut: przy zapisie do bazy brak limitu zamówień na osobę, dodać przed prawdziwą sprzedażą.
@@ -66,9 +67,25 @@ async function save(order: NewOrder) {
   }
 }
 
+/** Zapisuje wiadomość z formularza kontaktowego, także bez logowania. Zwraca false, gdy coś się w niej nie zgadza. */
+// shortcut: przy zapisie do bazy brak limitu wiadomości, dodać przed włączeniem DATABASE_WRITES na publicznej stronie.
+export async function sendMessage(input: MessageInput) {
+  const message = parseMessage(input);
+  if (!message) return false;
+  if (savesToDatabase) {
+    await db.insert(messages).values(message);
+    return true;
+  }
+  const visitor = await readVisitor();
+  visitor.messages.push({ createdAt: Math.floor(Date.now() / 1000), name: shortName(message.name), body: message.body });
+  await writeVisitor(visitor);
+  return true;
+}
+
 /** Usuwa zmiany gościa, więc znowu widać dane z bazy. */
 export async function resetVisitor() {
   const jar = await cookies();
   jar.delete(ORDERS_COOKIE);
   jar.delete(OFFER_COOKIE);
+  jar.delete(MESSAGES_COOKIE);
 }

@@ -1,9 +1,11 @@
-// Zmiany gościa w wersji pokazowej. Mieszczą się w dwóch ciasteczkach, więc są zapisane krótko, a przy odczycie sprawdzane od nowa.
+// Zmiany gościa w wersji pokazowej. Mieszczą się w trzech ciasteczkach, więc są zapisane krótko, a przy odczycie sprawdzane od nowa.
+import { checkBody } from "./message.ts";
 import { deliveries, linesTotal, payments, statuses, type DeliveryId, type OrderLine, type OrderStatus, type PaymentId } from "./order.ts";
 import { catalogue, MAX_PRICE, MAX_STOCK, parseOffer, variantsOf, whole, type Offer } from "./products.ts";
 
 export const ORDERS_COOKIE = "zmiany-zamowien";
 export const OFFER_COOKIE = "zmiany-oferty";
+export const MESSAGES_COOKIE = "wiadomosci";
 /** Przeglądarki przyjmują 4096 bajtów razem z nazwą. */
 export const COOKIE_LIMIT = 3800;
 
@@ -19,6 +21,13 @@ export type VisitorOrder = {
   status: OrderStatus;
   items: OrderLine[];
 };
+/** Bez e-maila, z tego samego powodu co zamówienie. */
+export type VisitorMessage = {
+  /** Sekundy od 1970 roku. */
+  createdAt: number;
+  name: string;
+  body: string;
+};
 export type Visitor = {
   /** Od najstarszego. */
   orders: VisitorOrder[];
@@ -26,6 +35,8 @@ export type Visitor = {
   statuses: Record<string, OrderStatus>;
   /** Tylko zmienione produkty, za to z kompletem cen i stanów. */
   offer: Offer;
+  /** Od najstarszej. */
+  messages: VisitorMessage[];
 };
 
 const encode = (value: unknown) =>
@@ -99,6 +110,20 @@ export function unpackOrders(text?: string): Pick<Visitor, "orders" | "statuses"
     ) as Visitor["statuses"],
   };
 }
+
+/** Gdy wiadomości jest za dużo, znikają najstarsze. */
+export function packMessages(messages: VisitorMessage[]) {
+  const kept = messages.map((m) => [m.createdAt, m.name, m.body]);
+  while (kept.length > 1 && encode(kept).length > COOKIE_LIMIT) kept.shift();
+  return encode(kept);
+}
+
+export const unpackMessages = (text?: string): VisitorMessage[] =>
+  list(decode(text)).flatMap((raw) => {
+    const [createdAt, name, body] = list(raw);
+    const valid = whole(createdAt, 1, 2 ** 32) && isText(name) && typeof body === "string" && !checkBody(body);
+    return valid ? [{ createdAt, name, body } as VisitorMessage] : [];
+  });
 
 /** Produkt to cena, cena sprzed obniżki (0, gdy jej nie ma) i stany w kolejności kolorów. */
 export const packOffer = (offer: Offer) =>

@@ -1,6 +1,6 @@
 // Tryb z zapisem do bazy (DATABASE_WRITES=true), taki jak lokalnie.
 import { expect, type Page, type Request } from "@playwright/test";
-import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
+import { addToCart, baseURL, finishOrder, openCheckout, orderRow, ready, signIn, test } from "./helpers.ts";
 
 /** Pole ze stanem produktu bez kolorów, w otwartym oknie edycji. */
 async function stockOf(page: Page, product: string) {
@@ -82,6 +82,25 @@ test("ostatnią sztukę kupi tylko jedna z dwóch osób", async ({ browser }) =>
   const bought = await Promise.all(results.map((dialog) => dialog.getByText(/^SC-\d+$/).count()));
   expect(bought.sort()).toEqual([0, 1]);
   await expect(await stockOf(admin, "Ładowarka 35 W")).toHaveValue("0");
+});
+
+test("wiadomość z formularza trafia do bazy i widzi ją administrator w innej przeglądarce", async ({ page, browser }) => {
+  await page.goto("/#kontakt");
+  const form = page.locator("#kontakt");
+  const send = form.getByRole("button", { name: "Wyślij wiadomość" });
+  await ready(send);
+  await form.getByLabel("Imię").fill("Anna");
+  await form.getByLabel("Nazwisko").fill("Nowak");
+  await form.getByLabel("E-mail").fill("anna@poczta.example");
+  await form.getByLabel("Wiadomość").fill("Czy naprawiacie iPady?");
+  await send.click();
+  await expect(form.getByRole("heading", { name: "Dziękujemy za wiadomość" })).toBeVisible();
+
+  const admin = await browser.newPage({ baseURL: baseURL() });
+  await signIn(admin, "admin");
+  await admin.goto("/panel/wiadomosci");
+  await expect(admin.getByRole("listitem").filter({ hasText: "Czy naprawiacie iPady?" })).toContainText("Anna N.");
+  await expect(admin.getByText("anna@poczta.example")).toHaveCount(0);
 });
 
 /** Zapytanie, którym strona wywołała akcję serwera. */

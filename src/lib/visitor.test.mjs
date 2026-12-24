@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MAX_BODY } from "./message.ts";
 import { catalogue, variantsOf } from "./products.ts";
-import { COOKIE_LIMIT, moveStock, orderRows, packOffer, packOrders, unpackOffer, unpackOrders } from "./visitor.ts";
+import {
+  COOKIE_LIMIT,
+  moveStock,
+  orderRows,
+  packMessages,
+  packOffer,
+  packOrders,
+  unpackMessages,
+  unpackOffer,
+  unpackOrders,
+} from "./visitor.ts";
 
 const [cable] = variantsOf(catalogue[0]);
 const order = (id, extra) => ({
@@ -46,6 +57,20 @@ test("uszkodzone i podrobione ciasteczko niczego nie psuje", () => {
   for (const row of [null, [], [-5, 0, 1], [99, 0, 1.5], [99, 0, "1"], [99, 50, 1]])
     assert.deepEqual(unpackOffer(forge({ [id]: row })), {});
   assert.deepEqual(unpackOffer(forge({ zmyslony: [99, 0, 1] })), {});
+});
+
+test("wiadomości wracają takie same, a najdłuższa możliwa mieści się w ciasteczku", () => {
+  const message = (body, name = "Łucja Ż.") => ({ createdAt: 1_766_500_000, name, body });
+  const few = [message("Zalany iPad.\n„Nie działa”"), message("Dziękuję 👋")];
+  assert.deepEqual(unpackMessages(packMessages(few)), few);
+
+  const longest = message("修".repeat(MAX_BODY), "修".repeat(100));
+  const packed = packMessages([...few, longest]);
+  assert.ok(packed.length <= COOKIE_LIMIT);
+  assert.deepEqual(unpackMessages(packed).at(-1), longest);
+
+  for (const text of [undefined, "%%%", forge(null), forge([[1], [1, "Jan K.", "a\0b"], [1, "Jan K.", " "], ["1", "Jan K.", "a"]])])
+    assert.deepEqual(unpackMessages(text), []);
 });
 
 test("zamówienie zdejmuje sztuki, a anulowanie je oddaje", () => {

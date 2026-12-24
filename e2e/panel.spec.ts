@@ -31,7 +31,7 @@ test("przegląd startuje od 7 dni, a okres i linię porównania da się zmienić
 test("zakładki panelu przenoszą między stronami", async ({ page }) => {
   await page.goto("/panel");
   const nav = page.getByRole("navigation", { name: "Panel" });
-  for (const [name, path] of [["Zamówienia", "/panel/zamowienia"], ["Oferta", "/panel/oferta"], ["Przegląd", "/panel"]]) {
+  for (const [name, path] of [["Zamówienia", "/panel/zamowienia"], ["Oferta", "/panel/oferta"], ["Wiadomości", "/panel/wiadomosci"], ["Przegląd", "/panel"]]) {
     await nav.getByRole("link", { name }).click();
     await expect(page).toHaveURL(path);
     await expect(nav.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
@@ -91,7 +91,7 @@ test("zmiany gościa widzi tylko on, a przycisk przywraca dane początkowe", asy
   await expect(orderRow(page, number)).toHaveCount(0);
 });
 
-for (const path of ["/panel", "/panel/zamowienia", "/panel/oferta", "/profil"])
+for (const path of ["/panel", "/panel/zamowienia", "/panel/oferta", "/panel/wiadomosci", "/profil"])
   test(`${path} mieści się na wąskim telefonie i nie zgłasza błędów`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

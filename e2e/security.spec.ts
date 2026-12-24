@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext } from "@playwright/test";
 import { baseURL, signIn, test } from "./helpers.ts";
 
-const panel = ["/panel", "/panel/zamowienia", "/panel/oferta"];
+const panel = ["/panel", "/panel/zamowienia", "/panel/oferta", "/panel/wiadomosci"];
 /** Treść strony i dane, które Next pobiera przy przechodzeniu między stronami. */
 const everything = async (request: APIRequestContext, path: string) => {
   const [html, data] = await Promise.all([request.get(path), request.get(path, { headers: { RSC: "1" } })]);
@@ -17,7 +17,7 @@ test("gość i klient nie dostają danych panelu ani w stronie, ani w danych naw
   for (const text of await everything(admin.request, "/panel/zamowienia")) expect(text).toContain("SC-1000");
   for (const path of panel)
     for (const { request } of [guest, page])
-      for (const text of await everything(request, path)) expect(text).not.toMatch(/SC-1000|Edytuj|Do uzupełnienia/);
+      for (const text of await everything(request, path)) expect(text).not.toMatch(/SC-1000|Edytuj|Do uzupełnienia|są ukryte/);
 });
 
 test("z Better Auth widać tylko logowanie, wylogowanie i własną sesję", async ({ page }) => {
@@ -56,6 +56,7 @@ test("dziwne adresy i podrobione ciasteczka nie psują stron", async ({ page, co
   await context.addCookies([
     { name: "zmiany-zamowien", value: forged([[order, [1, 2], null, [-5, "x"]], { __proto__: "nowe", "1; drop table orders": "nowe", "1000": "zle" }]), url: baseURL() },
     { name: "zmiany-oferty", value: forged({ "ladowarka-20w": [-5, 0, 1], "kabel-usbc-1m": "x", constructor: [1] }), url: baseURL() },
+    { name: "wiadomosci", value: forged([[1, "<img src=x onerror=alert(1)>", "<script>alert(1)</script>"], [1, "a", 5], "x", null]), url: baseURL() },
   ]);
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => {
@@ -64,7 +65,7 @@ test("dziwne adresy i podrobione ciasteczka nie psują stron", async ({ page, co
   });
   for (const path of [
     "/panel?dni=-1", "/panel?dni=7&dni=30", "/panel/zamowienia?strona=-1", "/panel/zamowienia?strona=99999999999999999999",
-    "/panel/zamowienia?status=__proto__", "/panel/zamowienia?szukaj=%00", "/panel/zamowienia?szukaj=%25%27%3B--%5C", "/profil?strona=1e99", "/panel/oferta",
+    "/panel/zamowienia?status=__proto__", "/panel/zamowienia?szukaj=%00", "/panel/zamowienia?szukaj=%25%27%3B--%5C", "/profil?strona=1e99", "/panel/wiadomosci", "/panel/oferta",
   ]) {
     const errors: string[] = [];
     const listen = (error: Error) => errors.push(error.message);

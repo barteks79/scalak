@@ -28,6 +28,15 @@ export const orders = pgTable.withRLS(
   (table) => [index("orders_user_id_idx").on(table.userId)],
 );
 
+/** Wiadomości z formularza kontaktowego. */
+export const messages = pgTable.withRLS("messages", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  body: text("body").notNull(),
+});
+
 /** Tylko to, co zmienia się w panelu. Nazwy, kolory i dopasowanie do modeli są w `src/lib/products.ts`. */
 export const products = pgTable.withRLS(
   "products",
