@@ -60,3 +60,36 @@ test("gdy wysyłanie się nie uda, tekst zostaje w formularzu", async ({ page })
   await expect(form.getByRole("alert")).toContainText("Nie udało się wysłać wiadomości.");
   await expect(form.getByLabel("Wiadomość")).toHaveValue(text);
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`podziękowanie zastępuje całą lewą stronę i da się napisać kolejną wiadomość (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 320, height: 600 });
+    await page.goto("/#kontakt");
+    const form = page.locator("#kontakt");
+    const send = form.getByRole("button", { name: "Wyślij wiadomość" });
+    await ready(send);
+    await form.getByLabel("Imię").fill("Anna");
+    await form.getByLabel("Nazwisko").fill("Nowak");
+    await form.getByLabel("E-mail").fill("anna@poczta.example");
+    await form.getByLabel("Wiadomość").fill(text);
+    await send.click();
+
+    const thanks = form.getByRole("heading", { name: "Dziękujemy za wiadomość" });
+    await expect(thanks).toBeInViewport({ ratio: 1 });
+    // Tytuł ma stać pod przyklejonym nagłówkiem strony, a nie za nim.
+    const header = await page.getByRole("banner").boundingBox();
+    await expect.poll(async () => (await thanks.boundingBox())!.y).toBeGreaterThanOrEqual(header!.height);
+    await expect(form.getByRole("heading", { name: "Napisz do nas" })).toHaveCount(0);
+    // Maska, która wymazuje formularz, nie może przejść na podziękowanie.
+    expect(await thanks.evaluate((title) => getComputedStyle(title.parentElement!).maskImage)).toBe("none");
+    // Po fali nie zostaje żaden kwadrat.
+    const left = await form.locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
+      canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0),
+    );
+    expect(left).toBe(false);
+
+    await form.getByRole("button", { name: "Napisz kolejną" }).click();
+    await expect(form.getByRole("heading", { name: "Napisz do nas" })).toBeVisible();
+    await expect(form.getByLabel("Wiadomość")).toHaveValue("");
+  });
