@@ -9,6 +9,7 @@ import { placeOrder } from "@/app/actions";
 import { Choice } from "@/components/choice";
 import { Field } from "@/components/field";
 import { LoginForm } from "@/components/login-form";
+import { SuccessMark } from "@/components/success-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
@@ -138,6 +139,7 @@ export function Checkout({
           <Progress step={step} />
           <DialogTitle ref={title} tabIndex={-1} className="mt-8 text-2xl leading-tight outline-none sm:text-3xl">
             {titles[step]}
+            {step === DONE && <SuccessMark />}
           </DialogTitle>
           <DialogDescription className="sr-only">
             Etap {step + 1} z {steps.length}: {steps[step]}
@@ -241,10 +243,7 @@ export function Checkout({
           ) : (
             placed && (
               <div className="mt-6 flex flex-1 flex-col">
-                <span className="grid size-14 place-items-center rounded-full bg-green-600 text-white motion-safe:animate-in motion-safe:zoom-in-50">
-                  <CheckIcon aria-hidden strokeWidth={2.5} className="size-7" />
-                </span>
-                <dl className="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-[auto_1fr] [&_dt]:text-muted-foreground">
+                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-[auto_1fr] [&_dt]:text-muted-foreground">
                   <dt>Numer</dt>
                   <dd className="font-medium">{orderNumber(placed.id)}</dd>
                   <dt>Płatność</dt>
@@ -312,12 +311,13 @@ function Progress({ step }: { step: number }) {
             >
               {done ? <CheckIcon strokeWidth={3} className="size-4" /> : i + 1}
             </span>
-            <span className={cn("text-sm", i === step ? "font-medium" : "text-muted-foreground max-lg:sr-only")}>
+            {/* Na najwęższych telefonach nazwa się nie mieści, a etap i tak nazywa tytuł pod paskiem. */}
+            <span className={cn("text-sm", i === step ? "font-medium max-[24rem]:sr-only" : "text-muted-foreground max-lg:sr-only")}>
               {name}
               {done && <span className="sr-only">, ukończony</span>}
             </span>
             {i < DONE && (
-              <span aria-hidden className="h-0.5 min-w-3 flex-1 overflow-hidden rounded-full bg-secondary">
+              <span aria-hidden className="h-0.5 min-w-2 flex-1 overflow-hidden rounded-full bg-secondary">
                 <span
                   className={cn(
                     "block h-full origin-left bg-primary transition-transform duration-500 motion-reduce:transition-none",

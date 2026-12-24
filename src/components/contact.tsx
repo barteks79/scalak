@@ -17,13 +17,12 @@ function Shelves({ className }: { className: string }) {
 export function Contact() {
   return (
     <div data-reveal className="isolate grid gap-10 lg:grid-cols-2 lg:gap-16">
-      <div className="lg:py-6">
+      <ContactForm>
         <h2 className="text-3xl lg:text-[2.6rem]">Napisz do nas</h2>
         <p className="mt-3 mb-8 max-w-[46ch] text-lg text-muted-foreground lg:mb-10">
           Opisz usterkę albo zapytaj o&nbsp;akcesoria. Im więcej szczegółów, tym łatwiej nam pomóc.
         </p>
-        <ContactForm />
-      </div>
+      </ContactForm>
       {/* Na komputerze zdjęcie zaczyna się już pod formularzem i z lewej przechodzi z tła przez rozmycie w ostry obraz.
           Dwie warstwy, bo backdrop-filter pod maską nie działa w Safari. */}
       <div className="relative -z-10 h-[26rem] overflow-hidden rounded-3xl lg:-ml-28 lg:h-[43rem] lg:rounded-l-none lg:mask-[linear-gradient(to_right,transparent,#0002_3.5rem,#000a_8.5rem,#000_14rem)]">
