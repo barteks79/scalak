@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pl" className={`${onest.variable} antialiased`}>
+    <html lang="pl" data-scroll-behavior="smooth" className={`${onest.variable} antialiased`}>
       <body className="flex min-h-svh flex-col">
         <a
           href="#tresc"

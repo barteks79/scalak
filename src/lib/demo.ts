@@ -3,11 +3,14 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { env } from "@/env";
 import {
+  MESSAGES_COOKIE,
   OFFER_COOKIE,
   orderRows,
   ORDERS_COOKIE,
+  packMessages,
   packOffer,
   packOrders,
+  unpackMessages,
   unpackOffer,
   unpackOrders,
   type Visitor,
@@ -20,15 +23,20 @@ import {
 export const savesToDatabase = env.DATABASE_WRITES;
 
 export async function readVisitor(): Promise<Visitor> {
-  if (savesToDatabase) return { orders: [], statuses: {}, offer: {} };
+  if (savesToDatabase) return { orders: [], statuses: {}, offer: {}, messages: [] };
   const jar = await cookies();
-  return { ...unpackOrders(jar.get(ORDERS_COOKIE)?.value), offer: unpackOffer(jar.get(OFFER_COOKIE)?.value) };
+  return {
+    ...unpackOrders(jar.get(ORDERS_COOKIE)?.value),
+    offer: unpackOffer(jar.get(OFFER_COOKIE)?.value),
+    messages: unpackMessages(jar.get(MESSAGES_COOKIE)?.value),
+  };
 }
 
 export async function writeVisitor(visitor: Visitor) {
   const jar = await cookies();
   const options = { maxAge: 30 * 86_400, sameSite: "lax" } as const;
   jar.set(ORDERS_COOKIE, packOrders(visitor), { ...options, httpOnly: true });
+  jar.set(MESSAGES_COOKIE, packMessages(visitor.messages), { ...options, httpOnly: true });
   // Ceny w sklepie nakłada przeglądarka, więc to ciasteczko musi widzieć.
   jar.set(OFFER_COOKIE, packOffer(visitor.offer), options);
 }

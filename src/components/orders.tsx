@@ -16,7 +16,7 @@ const PAGE = 20;
 const frame = "mt-6 overflow-x-auto rounded-xl border";
 const table =
   "w-full min-w-5xl text-left [&_td]:px-4 [&_td]:py-4 [&_td]:align-top [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium";
-const date = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
+export const date = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 const states = { "Do zapłaty": "bg-secondary", Opłacone: "bg-green-700 text-white" } as Record<string, string>;
 
 /** Zamówienia od najnowszych. `manage` to widok admina: pokazuje klientów i pozwala zmieniać status. */

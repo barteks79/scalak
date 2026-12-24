@@ -15,6 +15,7 @@ Strona serwisu sprzętu Apple ze sklepem z akcesoriami. To projekt koncepcyjny: 
 - **Zamówienie w pięciu etapach**: konto, dane, dostawa, płatność i potwierdzenie. Kto jest już zalogowany, zaczyna od danych. Płatność jest udawana. Serwer liczy kwotę sam i odrzuca zamówienie, w którym coś się nie zgadza.
 - **Dwa konta pokazowe**, klient i administrator. Rejestracji nie ma, a formularz logowania sam wpisuje dane wybranego konta. Klient ma w `/profil` swoje zamówienia i ich statusy.
 - **Panel administratora** (`/panel`): sprzedaż z wykresem i porównaniem z poprzednim okresem, najlepiej sprzedające się produkty, statusy i anulowanie zamówień oraz edycja cen, promocji i stanów. Zmiana od razu działa w sklepie, a zamówienie zdejmuje sztuki ze stanu.
+- **Formularz kontaktowy** na stronie głównej. Wysłane wiadomości administrator czyta w panelu. Zdjęcie obok formularza to własny render z Blendera.
 - **Wersja pokazowa, w której każdy zmienia dane tylko u siebie.** Hasło administratora jest jawne, więc na publicznej stronie baza jest tylko czytana, a zmiany gościa trafiają do jego ciasteczek. Serwer nakłada je na dane z bazy w samym zapytaniu, dzięki czemu listy, wyszukiwarka i wykresy zawsze się zgadzają.
 
 ![Sekcja z czterema etapami naprawy](docs/etapy.webp)
@@ -41,7 +42,7 @@ Decyduje o tym `DATABASE_WRITES`. Ustaw je w `.env.development.local`, a w `.env
 
 | | `DATABASE_WRITES=true` (`pnpm dev`) | bez tego ustawienia (publiczna strona) |
 |---|---|---|
-| Zamówienia, statusy, ceny i stany | zapisują się w bazie | zapisują się w ciasteczkach gościa na 30 dni |
+| Zamówienia, statusy, wiadomości, ceny i stany | zapisują się w bazie | zapisują się w ciasteczkach gościa na 30 dni |
 | Kto widzi zmiany | wszyscy | tylko ten gość, do kliknięcia „Przywróć dane początkowe” |
 | Daty zamówień | prawdziwe | przesunięte tak, żeby ostatnie było z ostatniej doby |
 
@@ -60,7 +61,7 @@ Bazę w sieci wpisaną w `.env.production.local` przygotuje `pnpm db:setup:prod`
 Strona działa pod adresem [localhost:3000](http://localhost:3000), a podgląd bazy pod [localhost:54323](http://localhost:54323). Testy:
 
 ```bash
-pnpm test                                    # zasady zamówień, oferty i statystyk
+pnpm test                                    # zasady zamówień, wiadomości, oferty i statystyk
 pnpm exec playwright install chromium webkit # przeglądarki do testów E2E, tylko za pierwszym razem
 pnpm test:e2e                                # cała strona w Chromium i WebKit, czyli silniku Safari
 ```

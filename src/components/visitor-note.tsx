@@ -8,8 +8,8 @@ export function VisitorNote() {
   return (
     <div className="mt-6 flex items-center justify-between gap-4 rounded-xl bg-muted p-4 max-sm:flex-col max-sm:items-start">
       <p>
-        Wersja pokazowa. Twoje zamówienia i&nbsp;zmiany zapisują się tylko w&nbsp;tej przeglądarce, więc nikt inny ich nie
-        widzi.
+        Wersja pokazowa. Twoje zamówienia, wiadomości i&nbsp;zmiany zapisują się tylko w&nbsp;tej przeglądarce, więc nikt
+        inny ich nie widzi.
       </p>
       <Suspense fallback={<ResetVisitor disabled />}>
         <Reset />
@@ -19,6 +19,7 @@ export function VisitorNote() {
 }
 
 async function Reset() {
-  const { orders, statuses, offer } = await readVisitor();
-  return <ResetVisitor disabled={!orders.length && !Object.keys(statuses).length && !Object.keys(offer).length} />;
+  const { orders, statuses, offer, messages } = await readVisitor();
+  const changes = [orders, messages, Object.keys(statuses), Object.keys(offer)];
+  return <ResetVisitor disabled={changes.every((list) => !list.length)} />;
 }
