@@ -61,3 +61,28 @@ test("sesja, która wygasła przed płatnością, prosi o logowanie i zachowuje 
   await dialog.getByRole("button", { name: /^Zamawiam i płacę/ }).click();
   await expect(dialog.getByText(/^SC-\d+$/)).toBeVisible({ timeout: 15_000 });
 });
+
+test("żaden etap zamówienia nie przewija się w bok na wąskim telefonie", async ({ page }) => {
+  await addToCart(page, "Ładowarka 20 W");
+  const dialog = await openCheckout(page);
+  const fits = async (title: string) => {
+    await expect(dialog.getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 15_000 });
+    for (const width of [320, 360, 384, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), `${title}, ${width} px`).toBe(0);
+      // Strona pod oknem: fala przy koszyku potrafiła wystawać poza ekran.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `strona, ${width} px`).toBeLessThanOrEqual(width);
+    }
+  };
+  await fits("Zaloguj się, żeby zamówić");
+  await dialog.getByRole("button", { name: "Zaloguj się" }).click();
+  await fits("Twoje dane");
+  await dialog.getByRole("button", { name: "Wstaw przykładowe" }).click();
+  await dialog.getByRole("button", { name: "Dalej" }).click();
+  await fits("Dostawa");
+  await dialog.getByRole("button", { name: "Dalej" }).click();
+  await fits("Płatność");
+  await dialog.getByLabel("Kod BLIK").fill("123456");
+  await dialog.getByRole("button", { name: /^Zamawiam i płacę/ }).click();
+  await fits("Dziękujemy za zamówienie");
+});

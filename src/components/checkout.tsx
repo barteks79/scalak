@@ -312,12 +312,13 @@ function Progress({ step }: { step: number }) {
             >
               {done ? <CheckIcon strokeWidth={3} className="size-4" /> : i + 1}
             </span>
-            <span className={cn("text-sm", i === step ? "font-medium" : "text-muted-foreground max-lg:sr-only")}>
+            {/* Na najwęższych telefonach nazwa się nie mieści, a etap i tak nazywa tytuł pod paskiem. */}
+            <span className={cn("text-sm", i === step ? "font-medium max-[24rem]:sr-only" : "text-muted-foreground max-lg:sr-only")}>
               {name}
               {done && <span className="sr-only">, ukończony</span>}
             </span>
             {i < DONE && (
-              <span aria-hidden className="h-0.5 min-w-3 flex-1 overflow-hidden rounded-full bg-secondary">
+              <span aria-hidden className="h-0.5 min-w-2 flex-1 overflow-hidden rounded-full bg-secondary">
                 <span
                   className={cn(
                     "block h-full origin-left bg-primary transition-transform duration-500 motion-reduce:transition-none",

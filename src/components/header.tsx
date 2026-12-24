@@ -38,7 +38,7 @@ const item = "px-2 text-[0.9375rem] text-foreground/80 hover:text-foreground dat
 export function Header() {
   return (
     // Kreska to ::after, bo border nie umie zanikać. Wystaje po 10rem za treść kontenera i tam znika.
-    <header className="sticky top-0 z-40 h-(--header) bg-background after:absolute after:inset-x-0 after:bottom-0 after:mx-auto after:max-w-[92rem] after:border-b after:border-dashed after:border-input/45 after:mask-x-from-[calc(100%-min(14rem,35%))]">
+    <header className="sticky top-0 z-40 h-(--header) overflow-x-clip bg-background after:absolute after:inset-x-0 after:bottom-0 after:mx-auto after:max-w-[92rem] after:border-b after:border-dashed after:border-input/45 after:mask-x-from-[calc(100%-min(14rem,35%))]">
       <div className="wrap flex h-16 items-center gap-2 md:h-full">
         <Link href="/" className="flex shrink-0 items-center gap-2 py-1 lg:gap-2.5" aria-label="Scalak, strona główna">
           <Image src="/logo.svg" alt="" width={48} height={48} className="size-8 lg:size-9" />
