@@ -22,12 +22,12 @@ import { cn } from "@/lib/utils";
 
 const SHOP = "/akcesoria";
 
-/** Kolejność jak sekcji na stronie głównej. */
+/** Sekcje w kolejności ze strony głównej, a sklep na końcu. */
 const links = [
   { href: "/#naprawy", label: "Naprawy" },
   { href: "/#onas", label: "O nas" },
-  { href: SHOP, label: "Akcesoria" },
   { href: "/#kontakt", label: "Kontakt" },
+  { href: SHOP, label: "Akcesoria" },
 ];
 
 const item = "px-2 text-[0.9375rem] text-foreground/80 hover:text-foreground data-popup-open:text-foreground lg:px-3.5";
@@ -41,7 +41,8 @@ export function Header() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Base UI łapie najechanie tylko na strzałce, a menu ma otwierać też napis. Opóźnienie pozwala przejechać przez szparę nad panelem. */
   const hover = (value: string | null, delay: number) => (event: PointerEvent) => {
-    if (event.pointerType !== "mouse") return;
+    // Najechanie sprzed załadowania skryptów React odtwarza dopiero po kliknięciu, czyli już na stronie sklepu.
+    if (event.pointerType !== "mouse" || !event.isTrusted) return;
     clearTimeout(timer.current);
     timer.current = setTimeout(setOpen, delay, value);
   };
