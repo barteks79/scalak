@@ -56,6 +56,13 @@ pnpm start
 
 Bazę w sieci wpisaną w `.env.production.local` przygotuje `pnpm db:setup:prod`. Jej adres musi kończyć się na `?sslmode=require` (albo `verify-full`), bo inaczej połączenie nie byłoby szyfrowane i build się zatrzyma. Pliku `.env.local` lepiej nie zakładać, bo Next wczytuje go w obu trybach.
 
+Supabase podaje kilka adresów tej samej bazy (przycisk **Connect**):
+
+| Gdzie | Adres | Port |
+|---|---|---|
+| `.env.production.local`, czyli `pnpm db:setup:prod`, `pnpm build` i `pnpm start` u siebie | Session pooler | 5432 |
+| `DATABASE_URL` na hostingu takim jak Vercel | Transaction pooler | 6543 |
+
 ### Adresy i testy
 
 Strona działa pod adresem [localhost:3000](http://localhost:3000), a podgląd bazy pod [localhost:54323](http://localhost:54323). Testy:
