@@ -1,6 +1,6 @@
 // Zmiany gościa w wersji pokazowej. Mieszczą się w trzech ciasteczkach, więc są zapisane krótko, a przy odczycie sprawdzane od nowa.
 import { checkBody } from "./message.ts";
-import { deliveries, linesTotal, payments, statuses, type DeliveryId, type OrderLine, type OrderStatus, type PaymentId } from "./order.ts";
+import { deliveries, linesTotal, oneOf, payments, statuses, type DeliveryId, type OrderLine, type OrderStatus, type PaymentId } from "./order.ts";
 import { catalogue, MAX_PRICE, MAX_STOCK, parseOffer, variantsOf, whole, type Offer } from "./products.ts";
 
 export const ORDERS_COOKIE = "zmiany-zamowien";
@@ -58,7 +58,6 @@ function decode(text = ""): unknown {
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const entries = (value: unknown) => Object.entries(Object(value) as Record<string, unknown>);
-const oneOf = (options: object, value: unknown) => typeof value === "string" && Object.hasOwn(options, value);
 /** Postgres nie przyjmuje w JSON-ie znaku zerowego ani połówek znaków. */
 const isText = (value: unknown) => typeof value === "string" && /^[^\p{Cc}\p{Cs}]{1,100}$/u.test(value);
 

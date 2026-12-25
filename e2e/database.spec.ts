@@ -1,5 +1,6 @@
 // Tryb z zapisem do bazy (DATABASE_WRITES=true), taki jak lokalnie.
 import { expect, type Page, type Request } from "@playwright/test";
+import postgres from "postgres";
 import { addToCart, baseURL, finishOrder, openCheckout, orderRow, ready, signIn, test } from "./helpers.ts";
 
 /** Pole ze stanem produktu bez kolorów, w otwartym oknie edycji. */
@@ -192,4 +193,25 @@ test("serwer nie przyjmuje zamówienia ze zmienioną kwotą, ilością ani bez l
   // Niezmienione zapytanie przechodzi, więc powyższe odmowy nie biorą się z błędu w teście.
   await replay(page, order);
   await expect(await stockOf(admin, "Przewód USB-C do Lightning")).toHaveValue("25");
+});
+
+test("logowaniem nie da się zapchać bazy: sesji jest najwyżej 10 000, bez adresu IP i nazwy przeglądarki", async ({ browser }) => {
+  const sql = postgres("postgresql://postgres:postgres@127.0.0.1:54322/scalak_e2e_database", { max: 1 });
+  const add = (prefix: string, count: number, expires: string) => sql`
+    insert into session (id, token, user_id, created_at, updated_at, expires_at)
+    select ${prefix} || n, ${prefix} || n, (select id from "user" limit 1), '2000-01-01', now(), now() + ${expires}::interval
+    from generate_series(1, ${count}::int) as n`;
+  await add("stara-", 10_000, "1 day");
+  await add("wygasla-", 5, "-1 day");
+  const page = await browser.newPage({ baseURL: baseURL(), userAgent: "x".repeat(12_000) });
+  await signIn(page, "customer");
+  const [{ all, expired, traces }] = await sql`
+    select count(*)::int as all, (count(*) filter (where id like 'wygasla-%'))::int as expired,
+           (count(*) filter (where ip_address <> '' or user_agent <> ''))::int as traces
+    from session`;
+  expect({ all, expired, traces }).toEqual({ all: 10_000, expired: 0, traces: 0 });
+  await page.goto("/profil");
+  await expect(page.getByRole("heading", { name: "Jan Kowalski" })).toBeVisible();
+  await sql`delete from session where id like 'stara-%'`;
+  await sql.end();
 });
