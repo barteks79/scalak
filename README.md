@@ -54,7 +54,7 @@ pnpm build
 pnpm start
 ```
 
-Bazę w sieci wpisaną w `.env.production.local` przygotuje `pnpm db:setup:prod`. Pliku `.env.local` lepiej nie zakładać, bo Next wczytuje go w obu trybach.
+Bazę w sieci wpisaną w `.env.production.local` przygotuje `pnpm db:setup:prod`. Jej adres musi kończyć się na `?sslmode=require` (albo `verify-full`), bo inaczej połączenie nie byłoby szyfrowane i build się zatrzyma. Pliku `.env.local` lepiej nie zakładać, bo Next wczytuje go w obu trybach.
 
 ### Adresy i testy
 
