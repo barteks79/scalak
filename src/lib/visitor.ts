@@ -8,6 +8,8 @@ export const OFFER_COOKIE = "zmiany-oferty";
 export const MESSAGES_COOKIE = "wiadomosci";
 /** Przeglądarki przyjmują 4096 bajtów razem z nazwą. */
 export const COOKIE_LIMIT = 3800;
+/** Tyle najstarszych zmian ustępuje naraz, gdy na nową nie ma miejsca. */
+const AT_ONCE = 5;
 
 /** Bez e-maila, telefonu i adresu, bo strona nigdzie ich potem nie pokazuje. */
 export type VisitorOrder = {
@@ -62,26 +64,44 @@ const isText = (value: unknown) => typeof value === "string" && /^[^\p{Cc}\p{Cs}
 
 const variantNames = new Map(catalogue.flatMap(variantsOf).map((v) => [v.id, v.name]));
 
-/** Gdy zmian jest za dużo, znikają najstarsze zamówienia gościa, a potem statusy najstarszych zamówień z bazy. */
-export function packOrders({ orders, statuses }: Pick<Visitor, "orders" | "statuses">) {
-  const kept = orders.map((o) => [
-    o.id,
-    o.userId,
-    o.createdAt,
-    o.name,
-    o.delivery,
-    o.payment,
-    o.status,
-    o.items.map((l) => [l.id, l.quantity, l.price]),
+/** Ile najstarszych wpisów usunąć, żeby reszta się zmieściła: 0, gdy mieszczą się wszystkie, a inaczej co najmniej 5. */
+function excess(removable: number, packWithout: (removed: number) => string) {
+  if (packWithout(0).length <= COOKIE_LIMIT) return 0;
+  let removed = Math.min(AT_ONCE, removable);
+  while (removed < removable && packWithout(removed).length > COOKIE_LIMIT) removed++;
+  return removed;
+}
+
+export const packOrders = ({ orders, statuses }: Pick<Visitor, "orders" | "statuses">) =>
+  encode([
+    orders.map((o) => [
+      o.id,
+      o.userId,
+      o.createdAt,
+      o.name,
+      o.delivery,
+      o.payment,
+      o.status,
+      o.items.map((l) => [l.id, l.quantity, l.price]),
+    ]),
+    statuses,
   ]);
-  const changed = Object.entries(statuses);
-  let text = encode([kept, Object.fromEntries(changed)]);
-  while (text.length > COOKIE_LIMIT && kept.length + changed.length > 1) {
-    if (kept.length > 1) kept.shift();
-    else changed.shift();
-    text = encode([kept, Object.fromEntries(changed)]);
-  }
-  return text;
+
+/**
+ * Najpierw ustępują najstarsze zamówienia gościa, potem statusy najstarszych zamówień z bazy. Zamówienie `keep`, którego
+ * dotyczy właśnie robiona zmiana, zostaje.
+ */
+export function fitOrders({ orders, statuses }: Pick<Visitor, "orders" | "statuses">, keep: number) {
+  const oldest = [...orders.map((o) => o.id), ...Object.keys(statuses).map(Number)].filter((id) => id !== keep);
+  const without = (removed: number) => {
+    const gone = new Set(oldest.slice(0, removed));
+    return {
+      orders: orders.filter((o) => !gone.has(o.id)),
+      statuses: Object.fromEntries(Object.entries(statuses).filter(([id]) => !gone.has(Number(id)))),
+    };
+  };
+  const removed = excess(oldest.length, (n) => packOrders(without(n)));
+  return { ...without(removed), removed };
 }
 
 export function unpackOrders(text?: string): Pick<Visitor, "orders" | "statuses"> {
@@ -111,11 +131,12 @@ export function unpackOrders(text?: string): Pick<Visitor, "orders" | "statuses"
   };
 }
 
-/** Gdy wiadomości jest za dużo, znikają najstarsze. */
-export function packMessages(messages: VisitorMessage[]) {
-  const kept = messages.map((m) => [m.createdAt, m.name, m.body]);
-  while (kept.length > 1 && encode(kept).length > COOKIE_LIMIT) kept.shift();
-  return encode(kept);
+export const packMessages = (messages: VisitorMessage[]) => encode(messages.map((m) => [m.createdAt, m.name, m.body]));
+
+/** Ustępują najstarsze wiadomości. Ostatnia, właśnie wysyłana, zostaje. */
+export function fitMessages(messages: VisitorMessage[]) {
+  const removed = excess(messages.length - 1, (n) => packMessages(messages.slice(n)));
+  return { messages: messages.slice(removed), removed };
 }
 
 export const unpackMessages = (text?: string): VisitorMessage[] =>

@@ -4,17 +4,17 @@ import { eq, sql } from "drizzle-orm";
 import { refresh, updateTag } from "next/cache";
 import { db } from "@/db";
 import { orders, products, stock } from "@/db/schema";
-import { readVisitor, savesToDatabase, visibleOrders, writeVisitor } from "@/lib/demo";
+import { readVisitor, savesToDatabase, visibleOrders, writeOrders, writeVisitor } from "@/lib/demo";
 import { OFFER_TAG, readOffer } from "@/lib/offer";
 import { nextStatuses, type OrderStatus } from "@/lib/order";
 import { parseOffer, type OfferChange } from "@/lib/products";
 import { requireAdmin } from "@/lib/session";
 import { moveStock } from "@/lib/visitor";
 
-/** Zwraca false, gdy takiej zmiany nie wolno zrobić, np. bo ktoś w międzyczasie anulował zamówienie. */
-export async function setOrderStatus(id: number, status: OrderStatus) {
+/** Zwraca false, gdy takiej zmiany nie wolno zrobić, np. bo ktoś w międzyczasie anulował zamówienie. `makeRoom` jak w `placeOrder`. */
+export async function setOrderStatus(id: number, status: OrderStatus, makeRoom = false) {
   await requireAdmin();
-  if (!savesToDatabase) return setStatusForVisitor(id, status);
+  if (!savesToDatabase) return setStatusForVisitor(id, status, makeRoom);
   const saved = await db.transaction(async (tx) => {
     // Blokada wiersza: dwa anulowania naraz nie zwrócą produktów dwa razy.
     const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for("update");
@@ -34,7 +34,7 @@ export async function setOrderStatus(id: number, status: OrderStatus) {
 }
 
 /** To samo w ciasteczkach gościa. */
-async function setStatusForVisitor(id: number, status: OrderStatus) {
+async function setStatusForVisitor(id: number, status: OrderStatus, makeRoom: boolean) {
   const [visitor, offer, source] = await Promise.all([readVisitor(), readOffer(), visibleOrders()]);
   const [order] = await db.with(source).select().from(orders).where(eq(orders.id, id));
   if (!order || !nextStatuses(order.status, order.delivery).includes(status)) return false;
@@ -42,8 +42,7 @@ async function setStatusForVisitor(id: number, status: OrderStatus) {
   if (own) own.status = status;
   else visitor.statuses[order.id] = status;
   if (status === "anulowane") Object.assign(visitor.offer, moveStock(offer, order.items, 1));
-  await writeVisitor(visitor);
-  return true;
+  return (await writeOrders(visitor, order.id, offer, makeRoom)) ?? true;
 }
 
 export async function saveOffer(productId: string, input: OfferChange) {

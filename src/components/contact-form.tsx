@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import { sendMessage } from "@/app/actions";
 import { useUnsentWarning } from "@/components/confirm-dialog";
 import { Field } from "@/components/field";
+import { LimitDialog } from "@/components/limit-dialog";
 import { SuccessMark } from "@/components/success-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { dissolve } from "@/lib/dissolve";
@@ -24,6 +25,7 @@ const enter =
 /** `children` to nagłówek sekcji. Po wysłaniu znika razem z formularzem, a na ich miejscu staje podziękowanie. */
 export function ContactForm({ children }: { children: ReactNode }) {
   const [result, setResult] = useState<"sent" | "failed" | null>(null);
+  const [full, setFull] = useState<{ remove: number; values: Values } | null>(null);
   const [sending, startSending] = useTransition();
   // Przejście na inną podstronę zachowuje tekst (cacheComponents), więc pyta tylko przeglądarka przed odświeżeniem.
   const [changed, setChanged] = useState(false);
@@ -33,12 +35,14 @@ export function ContactForm({ children }: { children: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const thanks = useRef<HTMLDivElement>(null);
 
-  const send = ({ first, last, email, body }: Values) => {
+  const send = (values: Values, makeRoom = false) => {
+    const { first, last, email, body } = values;
     setResult(null);
     // Next 16.5 po akcji spod „/#kontakt” szuka tej kotwicy także na następnej stronie i nie przewija jej na górę.
     history.replaceState(null, "", location.pathname + location.search);
     startSending(async () => {
-      const saved = await sendMessage({ name: `${first.trim()} ${last.trim()}`, email, body }).catch(() => false);
+      const saved = await sendMessage({ name: `${first.trim()} ${last.trim()}`, email, body }, makeRoom).catch(() => false);
+      if (typeof saved === "object") return setFull({ remove: saved.full, values });
       if (!saved) return setResult("failed");
       setChanged(false);
       await thank();
@@ -84,7 +88,7 @@ export function ContactForm({ children }: { children: ReactNode }) {
       ) : (
         <div key="form" ref={content} className="motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in">
           {children}
-          <Form<Values> onFormSubmit={send} onChange={() => setChanged(true)} className="grid gap-5 lg:gap-6">
+          <Form<Values> onFormSubmit={(values) => send(values)} onChange={() => setChanged(true)} className="grid gap-5 lg:gap-6">
             {/* Imię i nazwisko zapisują się razem, a serwer przyjmuje do 100 znaków, stąd 49 na każde. */}
             <div className="grid items-start gap-5 sm:grid-cols-2">
               <Field
@@ -130,6 +134,13 @@ export function ContactForm({ children }: { children: ReactNode }) {
           </Form>
         </div>
       )}
+      <LimitDialog
+        full={full?.remove ?? null}
+        what="messages"
+        confirm="Usuń i wyślij"
+        onClose={() => setFull(null)}
+        onConfirm={() => full && send(full.values, true)}
+      />
       <canvas
         ref={canvas}
         aria-hidden

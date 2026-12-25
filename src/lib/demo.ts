@@ -2,8 +2,11 @@ import { sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/db";
 import { env } from "@/env";
+import type { Offer } from "@/lib/products";
 import {
+  fitOrders,
   MESSAGES_COOKIE,
+  moveStock,
   OFFER_COOKIE,
   orderRows,
   ORDERS_COOKIE,
@@ -39,6 +42,26 @@ export async function writeVisitor(visitor: Visitor) {
   jar.set(MESSAGES_COOKIE, packMessages(visitor.messages), { ...options, httpOnly: true });
   // Ceny w sklepie nakłada przeglądarka, więc to ciasteczko musi widzieć.
   jar.set(OFFER_COOKIE, packOffer(visitor.offer), options);
+}
+
+/** Nowa zmiana się nie mieści. Zapisze się, gdy gość zgodzi się usunąć tyle najstarszych. */
+export type Full = { full: number };
+
+/**
+ * Zapisuje zamówienia i statusy gościa po zmianie zamówienia `id`. Gdy się nie mieszczą, bez zgody `makeRoom` nie zapisuje
+ * niczego. `offer` to oferta sprzed tej zmiany.
+ */
+// shortcut: usunięty status „Anulowane” nie zabiera sztuk z powrotem, dodać, gdy przykładowych zamówień do anulowania będzie więcej.
+export async function writeOrders(visitor: Visitor, id: number, offer: Offer, makeRoom: boolean): Promise<Full | null> {
+  const { removed, ...kept } = fitOrders(visitor, id);
+  // Argument akcji serwera może być czymkolwiek, stąd porównanie z true.
+  if (removed && makeRoom !== true) return { full: removed };
+  // Usunięte zamówienie oddaje sztuki, tak jak anulowane.
+  for (const order of visitor.orders)
+    if (order.status !== "anulowane" && !kept.orders.includes(order))
+      Object.assign(visitor.offer, moveStock({ ...offer, ...visitor.offer }, order.items, 1));
+  await writeVisitor({ ...visitor, ...kept });
+  return null;
 }
 
 /**
