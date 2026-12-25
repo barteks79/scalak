@@ -1,9 +1,9 @@
 "use client";
 
 import { ChartColumnIcon, MailIcon, PackageIcon, TagIcon } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
+import { ViewLink } from "@/components/view-switch";
 
 const pages = [
   { href: "/panel", name: "Przegląd", Icon: ChartColumnIcon },
@@ -37,7 +37,7 @@ export function PanelNav() {
   return (
     <nav aria-label="Panel" className="mt-6 flex gap-3 border-b text-[0.9375rem] max-[22rem]:gap-2 max-[22rem]:text-sm max-[22rem]:tracking-tight sm:gap-5 sm:text-base lg:gap-7">
       {pages.map(({ href, name, Icon }) => (
-        <Link
+        <ViewLink
           key={href}
           href={href}
           aria-current={path === href ? "page" : undefined}
@@ -46,7 +46,7 @@ export function PanelNav() {
           <Icon aria-hidden className="size-4 max-sm:hidden" />
           {name}
           {path === href && <span ref={line} className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />}
-        </Link>
+        </ViewLink>
       ))}
     </nav>
   );

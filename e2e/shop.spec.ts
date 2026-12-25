@@ -12,6 +12,23 @@ test("filtry zapisują się w adresie i działają po odświeżeniu", async ({ p
   await expect(page.getByRole("heading", { name: "Ładowarka 20 W" })).toHaveCount(0);
 });
 
+test("zdjęcia wszystkich kolorów są wczytane przed wyborem koloru", async ({ page }) => {
+  await page.goto("/akcesoria");
+  const colors = page.getByRole("group", { name: "Kolor: Etui silikonowe" });
+  const photos = page.getByRole("listitem").filter({ has: colors }).locator("img");
+  await colors.scrollIntoViewIfNeeded();
+  await ready(colors.getByRole("radio").first());
+  await expect(photos).toHaveCount(await colors.getByRole("radio").count());
+  await expect
+    .poll(() => photos.evaluateAll((all) => all.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)))
+    .toBe(true);
+  for (const [i, color] of (await colors.getByRole("radio").all()).entries()) {
+    await color.check({ force: true });
+    await expect(photos.filter({ visible: true })).toHaveCount(1);
+    await expect(photos.nth(i)).toBeVisible();
+  }
+});
+
 test("wyszukiwarka znajduje bez polskich znaków i mówi, gdy nic nie pasuje", async ({ page }) => {
   await page.goto("/akcesoria");
   const search = page.getByRole("searchbox", { name: "Szukaj akcesoriów" });

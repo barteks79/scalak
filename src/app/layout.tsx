@@ -3,6 +3,7 @@ import { Onest } from "next/font/google";
 import { CartProvider } from "@/components/cart";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { ViewProvider } from "@/components/view-switch";
 import { savesToDatabase } from "@/lib/demo";
 import { getOffer } from "@/lib/offer";
 import "./globals.css";
@@ -31,11 +32,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           Przejdź do treści
         </a>
         <CartProvider offer={await getOffer()} visitorChanges={!savesToDatabase}>
-          <Header />
-          <main id="tresc" className="flex-1">
-            {children}
-          </main>
-          <Footer />
+          <ViewProvider>
+            <Header />
+            <main id="tresc" className="flex-1">
+              {children}
+            </main>
+            <Footer />
+          </ViewProvider>
         </CartProvider>
       </body>
     </html>
