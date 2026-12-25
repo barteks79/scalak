@@ -76,6 +76,8 @@ export async function sendMessage(input: MessageInput, makeRoom = false) {
   if (!message) return false;
   if (savesToDatabase) {
     await db.insert(messages).values(message);
+    // Lista wiadomości otwarta wcześniej w panelu czeka w pamięci przeglądarki.
+    refresh();
     return true;
   }
   const visitor = await readVisitor();

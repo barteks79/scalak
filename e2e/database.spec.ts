@@ -103,6 +103,38 @@ test("wiadomość z formularza trafia do bazy i widzi ją administrator w innej 
   await expect(admin.getByText("anna@poczta.example")).toHaveCount(0);
 });
 
+test("odwiedzone strony panelu po zmianie statusu i nowej wiadomości pokazują aktualne dane", async ({ page }) => {
+  await signIn(page, "admin");
+  await page.goto("/panel/wiadomosci");
+  const nav = page.getByRole("navigation", { name: "Panel" });
+  await nav.getByRole("link", { name: "Przegląd" }).click();
+  const waiting = page.getByRole("link", { name: /^\d+\s*now/ });
+  const before = parseInt(await waiting.innerText());
+  await nav.getByRole("link", { name: "Zamówienia" }).click();
+  const status = page.getByRole("combobox", { name: /Status zamówienia/ }).filter({ hasText: "Nowe" }).first();
+  const name = (await status.getAttribute("aria-label"))!;
+  await status.click();
+  await page.getByRole("option", { name: "W realizacji" }).click();
+  await expect(page.getByRole("combobox", { name })).toBeEnabled();
+  await expect(page.getByRole("combobox", { name })).toContainText("W realizacji");
+  await nav.getByRole("link", { name: "Przegląd" }).click();
+  await expect(waiting).toHaveText(new RegExp(`^${before - 1}\\D`));
+
+  await nav.getByRole("link", { name: "Wiadomości" }).click();
+  await expect(page.getByRole("heading", { name: "Panel admina" })).toBeVisible();
+  await page.getByRole("banner").getByRole("link", { name: "Kontakt" }).click();
+  const form = page.locator("#kontakt");
+  const send = form.getByRole("button", { name: "Wyślij wiadomość" });
+  await ready(send);
+  await form.getByLabel("Imię").fill("Ewa");
+  await form.getByLabel("Nazwisko").fill("Lis");
+  await form.getByLabel("E-mail").fill("ewa@poczta.example");
+  await form.getByLabel("Wiadomość").fill("Czy macie szybkę do iPhone'a 13?");
+  await send.click();
+  await form.getByRole("link", { name: /panel/i }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Czy macie szybkę" })).toBeVisible();
+});
+
 /** Zapytanie, którym strona wywołała akcję serwera. */
 const nextAction = (page: Page) => page.waitForRequest((request) => !!request.headers()["next-action"]);
 /** Wysyła to samo zapytanie jako ktoś inny albo ze zmienioną treścią. */
