@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { addToCart, asksBeforeUnload, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
+import { addToCart, asksBeforeUnload, finishOrder, openCheckout, orderRow, ready, signIn, test } from "./helpers.ts";
 
 test("gość loguje się w trakcie zamawiania, a zamówienie trafia do jego profilu", async ({ page }) => {
   await addToCart(page, "Ładowarka 20 W");
@@ -12,6 +12,25 @@ test("gość loguje się w trakcie zamawiania, a zamówienie trafia do jego prof
   await expect(orderRow(page, number)).toContainText("Ładowarka 20 W");
   await expect(orderRow(page, number)).toContainText("99 zł");
   await expect(page.getByRole("button", { name: /^Koszyk/ })).toContainText("0 produktów w koszyku");
+});
+
+test("gość odesłany z panelu do logowania wejdzie do niego po zalogowaniu w oknie zamówienia", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("contentinfo").getByRole("link", { name: "Panel admina" });
+  await ready(panel);
+  await panel.click();
+  await expect(page).toHaveURL("/logowanie");
+  await page.getByRole("banner").getByRole("link", { name: "Akcesoria", exact: true }).click();
+  await page.getByRole("button", { name: "Do koszyka: Ładowarka 20 W" }).click();
+  const dialog = await openCheckout(page);
+  await dialog.getByRole("radio", { name: /Administrator/ }).check();
+  await dialog.getByRole("button", { name: "Zaloguj się" }).click();
+  await expect(dialog.getByRole("button", { name: "Wstaw przykładowe" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await panel.click();
+  await expect(page.getByRole("heading", { name: "Wyniki" })).toBeVisible();
+  await expect(page).toHaveURL("/panel");
 });
 
 test("kurier i BLIK: błędne pola zatrzymują zamówienie, a suma obejmuje dostawę", async ({ page }) => {

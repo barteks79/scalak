@@ -28,6 +28,18 @@ test("administrator trafia do panelu, a po wylogowaniu nie ma już dostępu", as
   await expect(page).toHaveURL("/logowanie");
 });
 
+test("odesłany z panelu do logowania administrator wraca po zalogowaniu do panelu", async ({ page }) => {
+  await page.goto("/");
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Panel admina" });
+  await ready(link);
+  await link.click();
+  await expect(page).toHaveURL("/logowanie");
+  await page.getByRole("radio", { name: /Administrator/ }).check();
+  await page.getByRole("button", { name: "Zaloguj się" }).click();
+  await expect(page.getByRole("heading", { name: "Wyniki" })).toBeVisible();
+  await expect(page).toHaveURL("/panel");
+});
+
 test("złe hasło daje komunikat, a zbyt wiele prób blokadę", async ({ page }) => {
   await page.goto("/logowanie");
   await ready(page.getByLabel("Hasło"));

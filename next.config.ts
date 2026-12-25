@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // Powrót na odwiedzoną stronę panelu albo profilu jest natychmiastowy. Każdy zapis czyści tę pamięć.
+  experimental: { staleTimes: { dynamic: 300 } },
   poweredByHeader: false,
   headers: async () => [
     {

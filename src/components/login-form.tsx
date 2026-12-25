@@ -2,8 +2,7 @@
 
 import { Form } from "@base-ui/react/form";
 import { LoaderCircleIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Choice } from "@/components/choice";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -15,24 +14,28 @@ const messages: Record<number, string> = {
   429: "Za dużo prób. Odczekaj chwilę i spróbuj ponownie.",
 };
 
-/** Po zalogowaniu przenosi do panelu albo profilu. Ze `stay` zostaje tam, gdzie jest, np. w oknie zamówienia. */
+/** Zalogowaną osobę przenosi do panelu albo profilu. Ze `stay` zostaje tam, gdzie jest, np. w oknie zamówienia. */
 export function LoginForm({ stay = false, onChoose }: { stay?: boolean; onChoose?: (role: Role) => void }) {
-  const router = useRouter();
+  const role = authClient.useSession().data?.user.role;
   const [{ email, password }, setLogin] = useState(demoAccounts.customer);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const chosen = (Object.keys(demoAccounts) as Role[]).find(
-    (role) => demoAccounts[role].email === email && demoAccounts[role].password === password,
+    (r) => demoAccounts[r].email === email && demoAccounts[r].password === password,
   );
+
+  // Pełne wczytanie, bo przeglądarka pamięta przekierowanie z panelu do logowania i odesłałaby tu z powrotem.
+  useEffect(() => {
+    if (role && !stay) location.replace(role === "admin" ? "/panel" : "/profil");
+  }, [role, stay]);
 
   const signIn = () => {
     setProblem(null);
     startTransition(async () => {
-      const { data, error } = await authClient.signIn
+      const { error } = await authClient.signIn
         .email({ email, password })
-        .catch(() => ({ data: null, error: { status: 0 } }));
+        .catch(() => ({ error: { status: 0 } }));
       if (error) return setProblem(messages[error.status] ?? "Logowanie chwilowo nie działa. Spróbuj ponownie za chwilę.");
-      if (!stay) router.push(data?.user.role === "admin" ? "/panel" : "/profil");
     });
   };
 

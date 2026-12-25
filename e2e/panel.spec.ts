@@ -38,6 +38,35 @@ test("zakładki panelu przenoszą między stronami", async ({ page }) => {
   }
 });
 
+test("powrót na zakładkę panelu nie pyta serwera, a nowe zamówienie od razu odświeża wszystkie", async ({ page }) => {
+  await addToCart(page, "Ładowarka 20 W");
+  await page.goto("/panel/zamowienia");
+  const nav = page.getByRole("navigation", { name: "Panel" });
+  const orders = page.getByRole("row").filter({ hasText: "SC-" });
+  await expect(orders.first()).toBeVisible();
+  await nav.getByRole("link", { name: "Przegląd" }).click();
+  const waiting = page.getByRole("link", { name: /^\d+\s*now/ });
+  const before = parseInt(await waiting.innerText());
+
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/panel") && request.method() === "GET") asked.push(url.pathname);
+  });
+  await nav.getByRole("link", { name: "Zamówienia" }).click();
+  await expect(orders.first()).toBeVisible();
+  await nav.getByRole("link", { name: "Przegląd" }).click();
+  await expect(waiting).toBeVisible();
+  expect(asked).toEqual([]);
+
+  await openCheckout(page);
+  const number = await finishOrder(page);
+  await page.keyboard.press("Escape");
+  await expect(waiting).toHaveText(new RegExp(`^${before + 1}\\D`));
+  await nav.getByRole("link", { name: "Zamówienia" }).click();
+  await expect(orderRow(page, number)).toBeVisible();
+});
+
 test("zamówienia: filtr, wyszukiwarka i brak wyników", async ({ page }) => {
   await page.goto("/panel/zamowienia");
   const search = page.getByPlaceholder("Numer albo produkt");
