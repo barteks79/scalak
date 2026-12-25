@@ -56,3 +56,14 @@ export const orderRow = (page: Page, number: string) => page.getByRole("row").fi
 /** Czy przeglądarka zapytałaby teraz przed odświeżeniem albo zamknięciem karty. */
 export const asksBeforeUnload = (page: Page) =>
   page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+
+/** Wstrzymuje dane z serwera do wywołania zwróconej funkcji, jak przy bardzo wolnym łączu. */
+export async function holdData(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*_rsc=*", async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}

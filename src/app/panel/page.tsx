@@ -9,6 +9,7 @@ import { CategoryPie } from "@/components/panel-charts";
 import { Pills, PillsSkeleton } from "@/components/pills";
 import { SalesChart } from "@/components/sales-chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Results } from "@/components/view-switch";
 import { db } from "@/db";
 import { orders, stock } from "@/db/schema";
 import { visibleOrders } from "@/lib/demo";
@@ -21,6 +22,8 @@ import { change, DEMO_ORDERS, ranges, summarize, type Day, type Range } from "@/
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Panel admina" };
+
+const DEFAULT_RANGE: Range = 7;
 
 type Source = Awaited<ReturnType<typeof visibleOrders>>;
 const today = sql`(now() at time zone 'Europe/Warsaw')::date`;
@@ -63,7 +66,7 @@ export default function OverviewPage({ searchParams }: PageProps<"/panel">) {
 async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParams">) {
   await requireAdmin();
   const asked = Number((await searchParams).dni);
-  const range: Range = asked in ranges ? (asked as Range) : 7;
+  const range: Range = asked in ranges ? (asked as Range) : DEFAULT_RANGE;
 
   const source = await visibleOrders();
   const [days, sold, open, offer] = await Promise.all([
@@ -128,41 +131,43 @@ async function Overview({ searchParams }: Pick<PageProps<"/panel">, "searchParam
         <Pills
           label="Okres"
           items={Object.entries(ranges).map(([days, { name }]) => ({
-            href: `/panel?dni=${days}`,
+            href: Number(days) === DEFAULT_RANGE ? "/panel" : `/panel?dni=${days}`,
             name,
             active: Number(days) === range,
           }))}
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section className={cn(card, "relative min-w-0 lg:col-span-2")}>
-          <h3 className="text-lg text-muted-foreground">Sprzedaż w&nbsp;złotych</h3>
-          <p className="mt-2 text-5xl font-semibold tracking-tight">{formatPrice(now.revenue)}</p>
-          <Trend now={now.revenue} before={before.revenue} range={range} />
-          <SalesChart bars={bars} />
-        </section>
-        <div className="grid gap-5 sm:max-lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
-          <section className={card}>
-            <h3 className="text-lg text-muted-foreground">Zamówienia</h3>
-            <p className="mt-2 text-4xl font-semibold tracking-tight">{now.orders}</p>
-            <Trend now={now.orders} before={before.orders} range={range} />
+      <Results skeleton={<StatsSkeleton />}>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <section className={cn(card, "relative min-w-0 lg:col-span-2")}>
+            <h3 className="text-lg text-muted-foreground">Sprzedaż w&nbsp;złotych</h3>
+            <p className="mt-2 text-5xl font-semibold tracking-tight">{formatPrice(now.revenue)}</p>
+            <Trend now={now.revenue} before={before.revenue} range={range} />
+            <SalesChart bars={bars} />
           </section>
-          <section className={card}>
-            <h3 className="text-lg text-muted-foreground">Średnie zamówienie</h3>
-            <p className="mt-2 text-4xl font-semibold tracking-tight">{formatPrice(now.average)}</p>
-            <Trend now={now.average} before={before.average} range={range} />
-          </section>
-          <section className={cn(card, "sm:max-lg:col-span-2")}>
-            <h3 className="text-lg text-muted-foreground">Kategorie</h3>
-            {nothing || <CategoryPie rows={byCategory.map(withShare)} />}
+          <div className="grid gap-5 sm:max-lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+            <section className={card}>
+              <h3 className="text-lg text-muted-foreground">Zamówienia</h3>
+              <p className="mt-2 text-4xl font-semibold tracking-tight">{now.orders}</p>
+              <Trend now={now.orders} before={before.orders} range={range} />
+            </section>
+            <section className={card}>
+              <h3 className="text-lg text-muted-foreground">Średnie zamówienie</h3>
+              <p className="mt-2 text-4xl font-semibold tracking-tight">{formatPrice(now.average)}</p>
+              <Trend now={now.average} before={before.average} range={range} />
+            </section>
+            <section className={cn(card, "sm:max-lg:col-span-2")}>
+              <h3 className="text-lg text-muted-foreground">Kategorie</h3>
+              {nothing || <CategoryPie rows={byCategory.map(withShare)} />}
+            </section>
+          </div>
+          <section className={cn(card, "lg:col-span-3")}>
+            <h3 className="text-lg text-muted-foreground">Najlepiej sprzedają się</h3>
+            {nothing || <Bestsellers rows={products.slice(0, 6).map(withShare)} />}
           </section>
         </div>
-        <section className={cn(card, "lg:col-span-3")}>
-          <h3 className="text-lg text-muted-foreground">Najlepiej sprzedają się</h3>
-          {nothing || <Bestsellers rows={products.slice(0, 6).map(withShare)} />}
-        </section>
-      </div>
+      </Results>
       <p className="mt-6 max-w-[75ch] text-muted-foreground">
         Bez anulowanych zamówień. Sprzedaż obejmuje dostawę, a&nbsp;rankingi tylko produkty. Zamówienia do{" "}
         <span className="whitespace-nowrap">{orderNumber(DEMO_ORDERS)}</span> są przykładowe.
@@ -260,62 +265,68 @@ function OverviewSkeleton() {
         <Line className="w-24 text-2xl lg:text-3xl" />
         <PillsSkeleton widths={["w-18", "w-20", "w-28"]} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className={cn(card, "relative min-w-0 lg:col-span-2")}>
-          <StatSkeleton className="w-48 text-5xl" />
-          <Skeleton className="mt-4 h-10 w-54 rounded-lg sm:absolute sm:top-6 sm:right-6 sm:mt-0" />
-          <div className="mt-6 flex h-64 flex-col gap-4 lg:h-104">
-            <svg
-              viewBox="0 0 100 40"
-              preserveAspectRatio="none"
-              className="min-h-0 w-full flex-1 fill-foreground/10 motion-safe:animate-pulse"
-            >
-              <path d="M0 40V26C8 26 10 12 18 12S28 30 36 30 46 20 54 20 62 4 70 4 80 28 88 28 96 18 100 18V40Z" />
-            </svg>
-            <Line className="mx-auto w-56 text-sm" />
-          </div>
-          <Line className="mt-4 w-44" />
+      <StatsSkeleton />
+      <Line className="mt-6 w-[65ch]" />
+    </Loading>
+  );
+}
+
+function StatsSkeleton() {
+  return (
+    <div className="grid gap-5 lg:grid-cols-3">
+      <div className={cn(card, "relative min-w-0 lg:col-span-2")}>
+        <StatSkeleton className="w-48 text-5xl" />
+        <Skeleton className="mt-4 h-10 w-54 rounded-lg sm:absolute sm:top-6 sm:right-6 sm:mt-0" />
+        <div className="mt-6 flex h-64 flex-col gap-4 lg:h-104">
+          <svg
+            viewBox="0 0 100 40"
+            preserveAspectRatio="none"
+            className="min-h-0 w-full flex-1 fill-foreground/10 motion-safe:animate-pulse"
+          >
+            <path d="M0 40V26C8 26 10 12 18 12S28 30 36 30 46 20 54 20 62 4 70 4 80 28 88 28 96 18 100 18V40Z" />
+          </svg>
+          <Line className="mx-auto w-56 text-sm" />
         </div>
-        <div className="grid gap-5 sm:max-lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
-          <div className={card}>
-            <StatSkeleton className="w-14 text-4xl" />
-          </div>
-          <div className={card}>
-            <StatSkeleton className="w-28 text-4xl" />
-          </div>
-          <div className={cn(card, "sm:max-lg:col-span-2")}>
-            <Line className="w-24 text-lg" />
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
-              <Skeleton className="size-40 shrink-0 rounded-full" />
-              <div className="grid flex-1 basis-28 grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i}>
-                    <Line className="w-24" />
-                    <Line className="w-28 text-sm" />
-                  </div>
-                ))}
-              </div>
+        <Line className="mt-4 w-44" />
+      </div>
+      <div className="grid gap-5 sm:max-lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+        <div className={card}>
+          <StatSkeleton className="w-14 text-4xl" />
+        </div>
+        <div className={card}>
+          <StatSkeleton className="w-28 text-4xl" />
+        </div>
+        <div className={cn(card, "sm:max-lg:col-span-2")}>
+          <Line className="w-24 text-lg" />
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+            <Skeleton className="size-40 shrink-0 rounded-full" />
+            <div className="grid flex-1 basis-28 grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i}>
+                  <Line className="w-24" />
+                  <Line className="w-28 text-sm" />
+                </div>
+              ))}
             </div>
           </div>
         </div>
-        <div className={cn(card, "lg:col-span-3")}>
-          <Line className="w-44 text-lg" />
-          <div className={ranking}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center gap-3 sm:gap-4">
-                <Skeleton className="size-14 shrink-0 rounded-xl sm:size-16" />
-                <div className="flex-1">
-                  <Line className="w-32" />
-                  <Skeleton className="my-1.5 h-2 rounded-full" />
-                  <Line className="w-14 text-sm" />
-                </div>
+      </div>
+      <div className={cn(card, "lg:col-span-3")}>
+        <Line className="w-44 text-lg" />
+        <div className={ranking}>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="flex items-center gap-3 sm:gap-4">
+              <Skeleton className="size-14 shrink-0 rounded-xl sm:size-16" />
+              <div className="flex-1">
+                <Line className="w-32" />
+                <Skeleton className="my-1.5 h-2 rounded-full" />
+                <Line className="w-14 text-sm" />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
-      <Line className="mt-6 w-[65ch]" />
-    </Loading>
+    </div>
   );
 }
 

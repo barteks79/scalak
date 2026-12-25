@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { addToCart, asksBeforeUnload, baseURL, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
+import { addToCart, asksBeforeUnload, baseURL, finishOrder, holdData, openCheckout, orderRow, ready, signIn, test } from "./helpers.ts";
 
 test.beforeEach(({ page }) => signIn(page, "admin"));
 
@@ -19,6 +19,8 @@ test("przegląd startuje od 7 dni, a okres i linię porównania da się zmienić
   await period.getByRole("link", { name: "12 tygodni" }).click();
   await expect(page).toHaveURL("/panel?dni=84");
   await expect(period.getByRole("link", { name: "12 tygodni" })).toHaveAttribute("aria-current", "page");
+  // Szkielet na czas wczytywania nie kasuje ustawień wykresu.
+  await expect(page.getByRole("button", { name: "Pokaż poprzedni okres" })).toBeVisible();
   // Sprzedaż w złotych to suma słupków z tabeli pod wykresem.
   await page.getByText("Pokaż liczby w tabeli").click();
   const sum = await page.locator("details tbody tr").evaluateAll((rows) =>
@@ -65,6 +67,78 @@ test("powrót na zakładkę panelu nie pyta serwera, a nowe zamówienie od razu 
   await expect(waiting).toHaveText(new RegExp(`^${before + 1}\\D`));
   await nav.getByRole("link", { name: "Zamówienia" }).click();
   await expect(orderRow(page, number)).toBeVisible();
+});
+
+test("wybór w panelu widać od razu, a do przyjścia danych jest szkielet", async ({ page }) => {
+  const loading = page.locator("main").getByText("Ładowanie…");
+  const link = (nav: string, name: string | RegExp) => page.getByRole("navigation", { name: nav }).getByRole("link", { name });
+  const orders = page.getByRole("region", { name: "Lista zamówień" });
+  const search = page.getByPlaceholder("Numer albo produkt");
+  const cases = [
+    {
+      path: "/panel/oferta",
+      old: page.getByRole("region", { name: "Lista produktów" }),
+      choose: () => link("Stan magazynu", "Do uzupełnienia").click(),
+      chosen: link("Stan magazynu", "Do uzupełnienia"),
+      url: "/panel/oferta?stan=niski",
+    },
+    {
+      path: "/panel",
+      old: page.getByRole("heading", { name: "Najlepiej sprzedają się" }),
+      choose: () => link("Okres", "12 tygodni").click(),
+      chosen: link("Okres", "12 tygodni"),
+      url: "/panel?dni=84",
+    },
+    {
+      path: "/panel/zamowienia",
+      old: orders,
+      choose: () => link("Status", /^Zakończone/).click(),
+      chosen: link("Status", /^Zakończone/),
+      url: "/panel/zamowienia?status=zakonczone",
+    },
+    // Zakładka panelu prowadzi tu na tę samą stronę bez filtra.
+    {
+      path: "/panel/zamowienia?status=zakonczone",
+      old: orders,
+      choose: () => link("Panel", "Zamówienia").click(),
+      chosen: link("Status", /^Wszystkie/),
+      url: "/panel/zamowienia",
+    },
+    {
+      path: "/panel/zamowienia",
+      old: orders,
+      choose: () => link("Strony", "Starsze").click(),
+      chosen: link("Status", /^Wszystkie/),
+      url: "/panel/zamowienia?strona=2",
+    },
+    {
+      path: "/panel/zamowienia",
+      old: orders,
+      choose: async () => {
+        await search.fill("SC-1000");
+        await search.press("Enter");
+      },
+      chosen: link("Status", /^Wszystkie/),
+      url: "/panel/zamowienia?szukaj=SC-1000",
+    },
+  ];
+  for (const { path, old, choose, chosen, url } of cases)
+    await test.step(url, async () => {
+      await page.goto(path);
+      await expect(old).toBeVisible();
+      await ready(chosen);
+      const release = await holdData(page);
+      await choose();
+      await expect(chosen).toHaveAttribute("aria-current", "page");
+      await expect(loading).toBeAttached();
+      await expect(old).toBeHidden();
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      release();
+      await expect(page).toHaveURL(url);
+      await expect(old).toBeVisible();
+      await expect(loading).toHaveCount(0);
+      await page.unrouteAll({ behavior: "wait" });
+    });
 });
 
 test("zamówienia: filtr, wyszukiwarka i brak wyników", async ({ page }) => {

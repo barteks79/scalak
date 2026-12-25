@@ -1,12 +1,12 @@
 import { and, count, eq, or, sql } from "drizzle-orm";
 import { SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Form from "next/form";
 import { Suspense } from "react";
 import { Line, Loading } from "@/components/loading";
 import { Orders, OrdersSkeleton } from "@/components/orders";
 import { Pills, PillsSkeleton } from "@/components/pills";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ViewForm } from "@/components/view-switch";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { visibleOrders } from "@/lib/demo";
@@ -52,7 +52,8 @@ async function ManageOrders({ searchParams }: Pick<PageProps<"/panel/zamowienia"
     if (to.status) search.set("status", to.status);
     if (query) search.set("szukaj", query);
     if (to.page) search.set("strona", String(to.page));
-    return `/panel/zamowienia?${search}`;
+    // Bez parametrów to ten sam adres co zakładka panelu, więc po jej kliknięciu filtr też od razu się zaznacza.
+    return search.size ? `/panel/zamowienia?${search}` : "/panel/zamowienia";
   };
 
   return (
@@ -71,7 +72,7 @@ async function ManageOrders({ searchParams }: Pick<PageProps<"/panel/zamowienia"
             })),
           ]}
         />
-        <Form action="/panel/zamowienia" role="search" className="relative max-sm:w-full sm:w-64">
+        <ViewForm action="/panel/zamowienia" role="search" className="relative max-sm:w-full sm:w-64">
           {status && <input type="hidden" name="status" value={status} />}
           <SearchIcon aria-hidden className="absolute top-3.5 left-3.5 size-4 text-muted-foreground" />
           <input
@@ -84,7 +85,7 @@ async function ManageOrders({ searchParams }: Pick<PageProps<"/panel/zamowienia"
             placeholder="Numer albo produkt"
             className="h-11 w-full appearance-none rounded-lg border border-input bg-card pr-3 pl-10 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
-        </Form>
+        </ViewForm>
       </div>
       <Orders
         manage

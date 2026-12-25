@@ -1,9 +1,9 @@
 import { count, desc, type SQL } from "drizzle-orm";
-import Link from "next/link";
 import { Line } from "@/components/loading";
 import { StatusName, StatusSelect } from "@/components/order-status";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Results, ViewLink } from "@/components/view-switch";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { visibleOrders } from "@/lib/demo";
@@ -36,7 +36,13 @@ export async function Orders({
 }) {
   const source = await visibleOrders();
   const [{ all }] = await db.with(source).select({ all: count() }).from(orders).where(where);
-  if (all === 0) return <p className="mt-6 rounded-xl border bg-muted p-8 text-2xl font-medium">{pl(empty)}</p>;
+  const skeleton = <OrdersSkeleton manage={manage} rows={10} />;
+  if (all === 0)
+    return (
+      <Results skeleton={skeleton}>
+        <p className="mt-6 rounded-xl border bg-muted p-8 text-2xl font-medium">{pl(empty)}</p>
+      </Results>
+    );
 
   const pages = Math.ceil(all / PAGE);
   const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), pages);
@@ -61,61 +67,63 @@ export async function Orders({
 
   return (
     <>
-      <div role="region" aria-label="Lista zamówień" tabIndex={0} className={frame}>
-        <table className={table}>
-          <thead className="bg-muted text-sm text-muted-foreground">
-            <tr>
-              <th scope="col">Numer</th>
-              <th scope="col">Status</th>
-              {manage && <th scope="col">Klient</th>}
-              <th scope="col">Produkty</th>
-              <th scope="col">Dostawa</th>
-              <th scope="col">Płatność</th>
-              <th scope="col" className="text-right">
-                Kwota
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {shown.map((o) => {
-              const state = paymentState(o.payment, o.status);
-              return (
-                <tr key={o.id}>
-                  <th scope="row" className="align-top whitespace-nowrap">
-                    {orderNumber(o.id)}
-                    <span className="block text-sm font-normal text-muted-foreground">{date.format(o.createdAt)}</span>
-                  </th>
-                  <td>
-                    {manage ? (
-                      <StatusSelect id={o.id} status={o.status} delivery={o.delivery} />
-                    ) : (
-                      <StatusName status={o.status} />
-                    )}
-                  </td>
-                  {manage && <td className="whitespace-nowrap">{shortName(o.name)}</td>}
-                  <td>
-                    <ul>
-                      {o.items.map((l) => (
-                        <li key={l.id}>
-                          {l.quantity} × {pl(l.name)}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td className="whitespace-nowrap">{deliveries[o.delivery].name}</td>
-                  <td className="whitespace-nowrap">
-                    {payments[o.payment].name}
-                    <span className={cn("mt-1 block w-fit rounded-full px-2.5 py-0.5 text-sm", states[state] ?? "bg-muted")}>
-                      {state}
-                    </span>
-                  </td>
-                  <td className="text-right font-medium whitespace-nowrap">{formatPrice(o.total)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <Results skeleton={skeleton}>
+        <div role="region" aria-label="Lista zamówień" tabIndex={0} className={frame}>
+          <table className={table}>
+            <thead className="bg-muted text-sm text-muted-foreground">
+              <tr>
+                <th scope="col">Numer</th>
+                <th scope="col">Status</th>
+                {manage && <th scope="col">Klient</th>}
+                <th scope="col">Produkty</th>
+                <th scope="col">Dostawa</th>
+                <th scope="col">Płatność</th>
+                <th scope="col" className="text-right">
+                  Kwota
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {shown.map((o) => {
+                const state = paymentState(o.payment, o.status);
+                return (
+                  <tr key={o.id}>
+                    <th scope="row" className="align-top whitespace-nowrap">
+                      {orderNumber(o.id)}
+                      <span className="block text-sm font-normal text-muted-foreground">{date.format(o.createdAt)}</span>
+                    </th>
+                    <td>
+                      {manage ? (
+                        <StatusSelect id={o.id} status={o.status} delivery={o.delivery} />
+                      ) : (
+                        <StatusName status={o.status} />
+                      )}
+                    </td>
+                    {manage && <td className="whitespace-nowrap">{shortName(o.name)}</td>}
+                    <td>
+                      <ul>
+                        {o.items.map((l) => (
+                          <li key={l.id}>
+                            {l.quantity} × {pl(l.name)}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td className="whitespace-nowrap">{deliveries[o.delivery].name}</td>
+                    <td className="whitespace-nowrap">
+                      {payments[o.payment].name}
+                      <span className={cn("mt-1 block w-fit rounded-full px-2.5 py-0.5 text-sm", states[state] ?? "bg-muted")}>
+                        {state}
+                      </span>
+                    </td>
+                    <td className="text-right font-medium whitespace-nowrap">{formatPrice(o.total)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Results>
       {pages > 1 && (
         <nav aria-label="Strony" className="mt-5 flex items-center justify-between gap-4">
           <p className="text-muted-foreground">
@@ -129,9 +137,9 @@ export async function Orders({
               ({ to, name }) =>
                 to >= 1 &&
                 to <= pages && (
-                  <Link key={name} href={href(to)} className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4 text-base")}>
+                  <ViewLink key={name} href={href(to)} className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4 text-base")}>
                     {name}
-                  </Link>
+                  </ViewLink>
                 ),
             )}
           </div>
