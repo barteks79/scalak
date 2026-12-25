@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { placeOrder } from "@/app/actions";
 import { Choice } from "@/components/choice";
+import { ConfirmDialog, useUnsentWarning } from "@/components/confirm-dialog";
 import { Field } from "@/components/field";
 import { LoginForm } from "@/components/login-form";
 import { SuccessMark } from "@/components/success-mark";
@@ -71,6 +72,8 @@ export function Checkout({
   const [details, setDetails] = useState(empty);
   const [delivery, setDelivery] = useState<DeliveryId>("kurier");
   const [payment, setPayment] = useState<PaymentId>("blik");
+  const [changed, setChanged] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState<"changed" | "error" | null>(null);
   const [paying, startPaying] = useTransition();
   /** Złożone zamówienie. Koszyk jest już wtedy pusty, więc podsumowanie bierze produkty stąd. */
@@ -88,12 +91,15 @@ export function Checkout({
   if (user && user.id !== buyer) {
     setBuyer(user.id);
     setForm(1);
+    setChanged(false);
     setDetails({ ...empty, name: user.name, email: user.email });
   }
 
   const step = placed ? DONE : user ? form : 0;
   const lines = placed?.lines ?? cartLines(cart, variants);
   const total = linesTotal(lines) + deliveries[delivery].price;
+  const unsent = !placed && (changed || form > 1);
+  useUnsentWarning(open && unsent);
 
   // Po zmianie etapu fokus idzie na nowy tytuł, więc czytnik ekranu go czyta, a okno przewija się na górę.
   const title = useRef<HTMLHeadingElement>(null);
@@ -112,6 +118,7 @@ export function Checkout({
       }
       setPlaced({ id, lines });
       setForm(1);
+      setChanged(false);
       onOrdered();
     });
   };
@@ -129,8 +136,9 @@ export function Checkout({
   );
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !paying && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && !paying && (unsent ? setLeaving(true) : onClose())}>
       <DialogContent
+        onChange={() => setChanged(true)}
         initialFocus={title}
         showCloseButton={!paying}
         className="max-h-dvh gap-0 overflow-y-auto p-0 text-base max-sm:h-dvh max-sm:max-w-none max-sm:content-start max-sm:rounded-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-[60rem] sm:rounded-2xl md:grid-cols-[minmax(0,1fr)_20rem]"
@@ -161,7 +169,14 @@ export function Checkout({
             <Form key="dane" onFormSubmit={() => setForm(2)} className={formLayout}>
               <div className="flex items-center justify-between gap-4 rounded-xl bg-muted p-4 max-sm:flex-col max-sm:items-start">
                 <p>Wersja pokazowa. Nie wpisuj prawdziwych danych.</p>
-                <Button variant="outline" className="h-10 px-4 text-base" onClick={() => setDetails((d) => ({ ...d, ...example }))}>
+                <Button
+                  variant="outline"
+                  className="h-10 px-4 text-base"
+                  onClick={() => {
+                    setDetails((d) => ({ ...d, ...example }));
+                    setChanged(true);
+                  }}
+                >
                   Wstaw przykładowe
                 </Button>
               </div>
@@ -279,6 +294,15 @@ export function Checkout({
         </div>
         <Summary lines={lines} delivery={delivery} total={total} className="bg-muted p-8 max-md:hidden" />
       </DialogContent>
+      <ConfirmDialog
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        onConfirm={onClose}
+        title="Przerwać zamówienie?"
+        description="Nie zostało jeszcze złożone. Koszyk się nie zmieni, a wpisane dane poczekają, dopóki nie odświeżysz strony."
+        keep="Wróć do zamówienia"
+        confirm="Przerwij"
+      />
     </Dialog>
   );
 }

@@ -2,8 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { setOrderStatus } from "@/app/panel/actions";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { nextStatuses, orderNumber, statuses, type DeliveryId, type OrderStatus } from "@/lib/order";
 import { cn } from "@/lib/utils";
@@ -67,27 +66,15 @@ export function StatusSelect({ id, status, delivery }: { id: number; status: Ord
           Nie zapisano. Odśwież stronę.
         </p>
       )}
-      <Dialog open={cancelling} onOpenChange={setCancelling}>
-        <DialogContent className="gap-0 p-6 text-base sm:max-w-md sm:rounded-2xl">
-          <DialogTitle className="pr-8 text-2xl leading-tight">Anulować {orderNumber(id)}?</DialogTitle>
-          <DialogDescription className="mt-3 text-base">
-            Produkty wrócą do sprzedaży. Tego nie da się cofnąć.
-          </DialogDescription>
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <DialogClose render={<Button variant="outline" size="xl" />}>Zostaw</DialogClose>
-            <Button
-              size="xl"
-              className="bg-destructive hover:bg-destructive/85"
-              onClick={() => {
-                setCancelling(false);
-                save("anulowane");
-              }}
-            >
-              Anuluj zamówienie
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        onConfirm={() => save("anulowane")}
+        title={`Anulować ${orderNumber(id)}?`}
+        description="Produkty wrócą do sprzedaży. Tego nie da się cofnąć."
+        keep="Zostaw"
+        confirm="Anuluj zamówienie"
+      />
     </>
   );
 }

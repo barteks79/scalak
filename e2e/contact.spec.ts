@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { baseURL, ready, signIn, test } from "./helpers.ts";
+import { asksBeforeUnload, baseURL, ready, signIn, test } from "./helpers.ts";
 
 const text = "Zalałem MacBooka herbatą.\n<b>Nie włącza się</b> od wczoraj.";
 
@@ -61,6 +61,28 @@ test("gdy wysyłanie się nie uda, tekst zostaje w formularzu", async ({ page })
   await expect(form.getByLabel("Wiadomość")).toHaveValue(text);
 });
 
+test("niewysłana wiadomość przetrwa przejście na inną stronę, a przed odświeżeniem przeglądarka pyta", async ({ page }) => {
+  await page.goto("/#kontakt");
+  const form = page.locator("#kontakt");
+  const send = form.getByRole("button", { name: "Wyślij wiadomość" });
+  await ready(send);
+  expect(await asksBeforeUnload(page)).toBe(false);
+  await form.getByLabel("Wiadomość").fill(text);
+  expect(await asksBeforeUnload(page)).toBe(true);
+  // Klik w telefon nie opuszcza strony, więc nie ma o co pytać.
+  const asked = page.waitForEvent("dialog", { timeout: 1000 }).then(() => true, () => false);
+  await page.getByRole("banner").locator('a[href^="tel:"]').click();
+  expect(await asked).toBe(false);
+
+  await page.getByRole("contentinfo").getByRole("link", { name: "Promocje" }).click();
+  await expect(page).toHaveURL(/\/akcesoria/);
+  expect(await asksBeforeUnload(page)).toBe(false);
+  await page.getByRole("banner").getByRole("link", { name: "Scalak, strona główna" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(form.getByLabel("Wiadomość")).toHaveValue(text);
+  expect(await asksBeforeUnload(page)).toBe(true);
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`podziękowanie zastępuje całą lewą stronę i da się napisać kolejną wiadomość (${reducedMotion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
@@ -77,6 +99,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
 
     const thanks = form.getByRole("heading", { name: "Dziękujemy za wiadomość" });
     await expect(thanks).toBeInViewport({ ratio: 1 });
+    expect(await asksBeforeUnload(page)).toBe(false);
     // Tytuł ma stać pod przyklejonym nagłówkiem strony, a nie za nim.
     const header = await page.getByRole("banner").boundingBox();
     await expect.poll(async () => (await thanks.boundingBox())!.y).toBeGreaterThanOrEqual(header!.height);

@@ -24,7 +24,7 @@ test("zamówienie zdejmuje sztuki ze stanu, a anulowanie je oddaje", async ({ pa
   await expect(admin.getByText("Wersja pokazowa.")).toHaveCount(0);
   await admin.getByRole("combobox", { name: `Status zamówienia ${number}` }).click();
   await admin.getByRole("option", { name: "Anulowane" }).click();
-  await admin.getByRole("dialog").getByRole("button", { name: /^Anuluj/ }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: /^Anuluj/ }).click();
   await expect(orderRow(admin, number)).toContainText("Anulowane");
   await expect(await stockOf(admin, "AirPods 5")).toHaveValue("9");
   await page.goto("/profil");

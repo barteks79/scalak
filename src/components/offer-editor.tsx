@@ -3,6 +3,7 @@
 import { Form } from "@base-ui/react/form";
 import { useState, useTransition } from "react";
 import { saveOffer } from "@/app/panel/actions";
+import { ConfirmDialog, useUnsentWarning } from "@/components/confirm-dialog";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -27,8 +28,11 @@ export function OfferEditor({
   variants: { id: string; color?: string; stock: number }[];
 }) {
   const [open, setOpen] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [saving, startSaving] = useTransition();
+  useUnsentWarning(open && changed);
 
   const save = (values: Record<string, unknown>) =>
     startSaving(async () => {
@@ -48,8 +52,11 @@ export function OfferEditor({
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        // W trakcie zapisu nic nie przepadnie, więc nie ma o co pytać.
+        if (!next && changed && !saving) return setLeaving(true);
         setOpen(next);
         setFailed(false);
+        setChanged(false);
       }}
     >
       <DialogTrigger render={<Button variant="outline" className="h-10 px-4 text-base" />}>
@@ -58,7 +65,7 @@ export function OfferEditor({
       <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-6 text-base sm:max-w-lg sm:rounded-2xl">
         <DialogTitle className="pr-8 text-2xl leading-tight">{pl(name)}</DialogTitle>
         <DialogDescription className="mt-2 text-base">Zmiany od razu widać w&nbsp;sklepie.</DialogDescription>
-        <Form onFormSubmit={save} className="mt-6 grid gap-5">
+        <Form onFormSubmit={save} onChange={() => setChanged(true)} className="mt-6 grid gap-5">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Cena w złotych" name="price" inputMode="numeric" defaultValue={price} validate={checkPrice} />
             <Field
@@ -100,6 +107,15 @@ export function OfferEditor({
           </div>
         </Form>
       </DialogContent>
+      <ConfirmDialog
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        onConfirm={() => setOpen(false)}
+        title="Odrzucić zmiany?"
+        description="Nie zostały jeszcze zapisane, więc przepadną."
+        keep="Wróć do edycji"
+        confirm="Odrzuć zmiany"
+      />
     </Dialog>
   );
 }
