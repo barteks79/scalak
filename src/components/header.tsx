@@ -22,12 +22,12 @@ import { cn } from "@/lib/utils";
 
 const SHOP = "/akcesoria";
 
-/** Kolejność jak sekcji na stronie głównej. */
+/** Sekcje w kolejności ze strony głównej, a sklep na końcu. */
 const links = [
   { href: "/#naprawy", label: "Naprawy" },
   { href: "/#onas", label: "O nas" },
-  { href: SHOP, label: "Akcesoria" },
   { href: "/#kontakt", label: "Kontakt" },
+  { href: SHOP, label: "Akcesoria" },
 ];
 
 const item = "px-2 text-[0.9375rem] text-foreground/80 hover:text-foreground data-popup-open:text-foreground lg:px-3.5";
