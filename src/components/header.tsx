@@ -41,7 +41,8 @@ export function Header() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Base UI łapie najechanie tylko na strzałce, a menu ma otwierać też napis. Opóźnienie pozwala przejechać przez szparę nad panelem. */
   const hover = (value: string | null, delay: number) => (event: PointerEvent) => {
-    if (event.pointerType !== "mouse") return;
+    // Najechanie sprzed załadowania skryptów React odtwarza dopiero po kliknięciu, czyli już na stronie sklepu.
+    if (event.pointerType !== "mouse" || !event.isTrusted) return;
     clearTimeout(timer.current);
     timer.current = setTimeout(setOpen, delay, value);
   };
