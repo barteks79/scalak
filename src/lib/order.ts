@@ -74,6 +74,9 @@ const addressDetails: Record<DeliveryId, Detail[]> = {
   odbior: [],
 };
 
+/** Lista z jednym id też pasuje do klucza obiektu, a zapisana w bazie psuje listę zamówień, stąd wymóg tekstu. */
+export const oneOf = (options: object, value: unknown) => typeof value === "string" && Object.hasOwn(options, value);
+
 /** Zostawia tylko znane produkty w ilości, którą mamy. Koszyk z pamięci przeglądarki może być stary albo uszkodzony. */
 export function cleanCart(raw: unknown, variants: Variant[]): Cart {
   const cart = Object(raw) as Record<string, unknown>;
@@ -105,7 +108,7 @@ export type OrderInput = {
 /** Zamówienie gotowe do zapisu albo null, gdy coś się nie zgadza. Ceny bierze z oferty, a nie z przeglądarki. */
 export function parseOrder(input: OrderInput, variants: Variant[]) {
   const { details, delivery, payment, cart, total } = Object(input) as OrderInput;
-  if (!Object.hasOwn(deliveries, delivery) || !Object.hasOwn(payments, payment)) return null;
+  if (!oneOf(deliveries, delivery) || !oneOf(payments, payment)) return null;
 
   const required: Detail[] = ["name", "email", "phone", ...addressDetails[delivery]];
   const given = Object(details) as Details;

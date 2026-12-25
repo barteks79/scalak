@@ -44,6 +44,8 @@ test("serwer odrzuca zmienioną kwotę, puste i zmyślone zamówienie", () => {
   assert.equal(parseOrder({ ...order, cart: { "nie-ma-takiego": 1 }, total: 15 }), null);
   assert.equal(parseOrder({ ...order, delivery: "toString" }), null);
   assert.equal(parseOrder({ ...order, payment: "za-darmo" }), null);
+  assert.equal(parseOrder({ ...order, delivery: ["kurier"] }), null);
+  assert.equal(parseOrder({ ...order, payment: ["blik"] }), null);
   assert.equal(parseOrder({ ...order, details: { ...details, name: ["Jan", "Kowalski"] } }), null);
   assert.equal(parseOrder({ ...order, details: { ...details, city: "x".repeat(101) } }), null);
   for (const junk of [undefined, null, "x", 1, []]) assert.equal(parseOrder(junk), null);
