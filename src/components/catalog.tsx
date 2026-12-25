@@ -44,6 +44,7 @@ import {
   PROMO,
   sorts,
   variant,
+  variantsOf,
   type Product,
   type SortId,
 } from "@/lib/products";
@@ -248,16 +249,24 @@ function ProductCard({ product: p, first }: { product: Product; first: boolean }
   return (
     <li data-reveal className="group">
       <div className="relative overflow-hidden rounded-2xl bg-tile shadow-[inset_0_1px_1px_#fff,inset_0_-1px_2px_rgb(0_0_0/0.06),0_1px_2px_rgb(0_0_0/0.07)]">
-        <Image
-          src={photo(v)}
-          alt=""
-          width={800}
-          height={800}
-          sizes="(min-width: 64rem) 371px, (min-width: 40rem) 50vw, 100vw"
-          loading={first ? "eager" : "lazy"}
-          fetchPriority={first ? "high" : "auto"}
-          className={cn("w-full", !available && "opacity-45")}
-        />
+        {/* Zdjęcia wszystkich kolorów leżą jedno na drugim i wczytują się razem, więc zmiana koloru jest natychmiastowa. */}
+        <div className="grid *:col-start-1 *:row-start-1">
+          {variantsOf(p).map(({ id }) => (
+            <Image
+              key={id}
+              src={photo({ id })}
+              alt=""
+              width={800}
+              height={800}
+              sizes="(min-width: 64rem) 371px, (min-width: 40rem) 50vw, 100vw"
+              loading={first ? "eager" : "lazy"}
+              fetchPriority={id !== v.id ? "low" : first ? "high" : "auto"}
+              // Bez tego przeglądarka rozpakowuje zdjęcie dopiero po odsłonięciu i miga puste tło.
+              decoding="sync"
+              className={cn("w-full", !available && "opacity-45", id !== v.id && "invisible")}
+            />
+          ))}
+        </div>
         <div className="absolute top-4 left-4 flex gap-1.5 text-sm font-medium *:rounded-full *:px-3 *:py-1">
           {p.oldPrice && <span className="bg-green-700 text-white">−{discount(p)}%</span>}
           {badge && <span className="bg-card">{pl(badge)}</span>}
