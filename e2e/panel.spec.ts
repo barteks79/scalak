@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { addToCart, baseURL, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
+import { addToCart, asksBeforeUnload, baseURL, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
 
 test.beforeEach(({ page }) => signIn(page, "admin"));
 
@@ -89,6 +89,33 @@ test("zmiany gościa widzi tylko on, a przycisk przywraca dane początkowe", asy
   await page.goto("/panel/zamowienia");
   await expect(page.getByRole("row").filter({ hasText: "SC-1000" })).toBeVisible();
   await expect(orderRow(page, number)).toHaveCount(0);
+});
+
+test("edycja oferty pyta przed odrzuceniem zmian", async ({ page }) => {
+  await page.goto("/panel/oferta");
+  const edit = page.getByRole("button", { name: /Edytuj ?: Ładowarka 20 W/ });
+  const dialog = page.getByRole("dialog");
+  const price = dialog.getByLabel("Cena w złotych");
+  const question = page.getByRole("alertdialog", { name: "Odrzucić zmiany?" });
+  await edit.click();
+  await dialog.getByRole("button", { name: "Anuluj" }).click();
+  await expect(dialog).toBeHidden();
+
+  await edit.click();
+  await price.fill("77");
+  expect(await asksBeforeUnload(page)).toBe(true);
+  await dialog.getByRole("button", { name: "Anuluj" }).click();
+  await question.getByRole("button", { name: "Wróć do edycji" }).click();
+  await expect(price).toHaveValue("77");
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Odrzuć zmiany" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await asksBeforeUnload(page)).toBe(false);
+
+  await edit.click();
+  await expect(price).toHaveValue("99");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 });
 
 for (const path of ["/panel", "/panel/zamowienia", "/panel/oferta", "/panel/wiadomosci", "/profil"])

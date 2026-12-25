@@ -52,3 +52,7 @@ export async function finishOrder(page: Page) {
 
 /** Wiersz tabeli zamówień z tym numerem. */
 export const orderRow = (page: Page, number: string) => page.getByRole("row").filter({ hasText: number });
+
+/** Czy przeglądarka zapytałaby teraz przed odświeżeniem albo zamknięciem karty. */
+export const asksBeforeUnload = (page: Page) =>
+  page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));

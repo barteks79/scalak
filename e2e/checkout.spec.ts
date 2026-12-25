@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { addToCart, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
+import { addToCart, asksBeforeUnload, finishOrder, openCheckout, orderRow, signIn, test } from "./helpers.ts";
 
 test("gość loguje się w trakcie zamawiania, a zamówienie trafia do jego profilu", async ({ page }) => {
   await addToCart(page, "Ładowarka 20 W");
@@ -60,6 +60,54 @@ test("sesja, która wygasła przed płatnością, prosi o logowanie i zachowuje 
   await dialog.getByRole("button", { name: "Zaloguj się" }).click({ timeout: 15_000 });
   await dialog.getByRole("button", { name: /^Zamawiam i płacę/ }).click();
   await expect(dialog.getByText(/^SC-\d+$/)).toBeVisible({ timeout: 15_000 });
+});
+
+test("niewysłane zamówienie pyta przed zamknięciem okna, a wpisane dane czekają", async ({ page }) => {
+  await signIn(page, "customer");
+  await addToCart(page, "Ładowarka 20 W");
+  const dialog = await openCheckout(page);
+  const phone = dialog.getByLabel("Telefon");
+  const question = page.getByRole("alertdialog", { name: "Przerwać zamówienie?" });
+  await expect(phone).toBeVisible();
+  expect(await asksBeforeUnload(page)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await openCheckout(page);
+  await phone.fill("600 700 800");
+  expect(await asksBeforeUnload(page)).toBe(true);
+  for (const close of [
+    () => page.keyboard.press("Escape"),
+    () => dialog.getByRole("button", { name: "Zamknij" }).click(),
+    () => page.mouse.click(5, 5),
+  ]) {
+    await close();
+    await expect(question.getByRole("button", { name: "Wróć do zamówienia" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(question).toBeHidden();
+    await expect(phone).toHaveValue("600 700 800");
+  }
+
+  // Escape w pytaniu zamyka tylko pytanie.
+  await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toBeHidden();
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Przerwij" }).click();
+  await expect(question).toBeHidden();
+  await expect(dialog).toBeHidden();
+  expect(await asksBeforeUnload(page)).toBe(false);
+  await openCheckout(page);
+  await expect(phone).toHaveValue("600 700 800");
+
+  await finishOrder(page);
+  expect(await asksBeforeUnload(page)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(question).toBeHidden();
 });
 
 test("żaden etap zamówienia nie przewija się w bok na wąskim telefonie", async ({ page }) => {

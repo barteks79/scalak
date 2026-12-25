@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { sendMessage } from "@/app/actions";
+import { useUnsentWarning } from "@/components/confirm-dialog";
 import { Field } from "@/components/field";
 import { SuccessMark } from "@/components/success-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,6 +25,9 @@ const enter =
 export function ContactForm({ children }: { children: ReactNode }) {
   const [result, setResult] = useState<"sent" | "failed" | null>(null);
   const [sending, startSending] = useTransition();
+  // Przejście na inną podstronę zachowuje tekst (cacheComponents), więc pyta tylko przeglądarka przed odświeżeniem.
+  const [changed, setChanged] = useState(false);
+  useUnsentWarning(changed);
   const column = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -35,8 +39,9 @@ export function ContactForm({ children }: { children: ReactNode }) {
     history.replaceState(null, "", location.pathname + location.search);
     startSending(async () => {
       const saved = await sendMessage({ name: `${first.trim()} ${last.trim()}`, email, body }).catch(() => false);
-      if (saved) await thank();
-      else setResult("failed");
+      if (!saved) return setResult("failed");
+      setChanged(false);
+      await thank();
     });
   };
 
@@ -79,7 +84,7 @@ export function ContactForm({ children }: { children: ReactNode }) {
       ) : (
         <div key="form" ref={content} className="motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in">
           {children}
-          <Form<Values> onFormSubmit={send} className="grid gap-5 lg:gap-6">
+          <Form<Values> onFormSubmit={send} onChange={() => setChanged(true)} className="grid gap-5 lg:gap-6">
             {/* Imię i nazwisko zapisują się razem, a serwer przyjmuje do 100 znaków, stąd 49 na każde. */}
             <div className="grid items-start gap-5 sm:grid-cols-2">
               <Field
