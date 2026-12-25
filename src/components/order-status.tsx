@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { setOrderStatus } from "@/app/panel/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LimitDialog } from "@/components/limit-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { nextStatuses, orderNumber, statuses, type DeliveryId, type OrderStatus } from "@/lib/order";
 import { cn } from "@/lib/utils";
@@ -29,13 +30,16 @@ export function StatusSelect({ id, status, delivery }: { id: number; status: Ord
   const [saving, startSaving] = useTransition();
   const [failed, setFailed] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [full, setFull] = useState<{ remove: number; value: OrderStatus } | null>(null);
   const next = nextStatuses(status, delivery);
   if (next.length === 0) return <StatusName status={status} />;
 
-  const save = (value: OrderStatus) =>
+  const save = (value: OrderStatus, makeRoom = false) =>
     startSaving(async () => {
       setShown(value);
-      setFailed(!(await setOrderStatus(id, value).catch(() => false)));
+      const saved = await setOrderStatus(id, value, makeRoom).catch(() => false);
+      if (typeof saved === "object") return setFull({ remove: saved.full, value });
+      setFailed(!saved);
     });
 
   return (
@@ -74,6 +78,13 @@ export function StatusSelect({ id, status, delivery }: { id: number; status: Ord
         description="Produkty wrócą do sprzedaży. Tego nie da się cofnąć."
         keep="Zostaw"
         confirm="Anuluj zamówienie"
+      />
+      <LimitDialog
+        full={full?.remove ?? null}
+        what="changes"
+        confirm="Usuń i zapisz"
+        onClose={() => setFull(null)}
+        onConfirm={() => full && save(full.value, true)}
       />
     </>
   );

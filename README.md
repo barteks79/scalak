@@ -46,7 +46,7 @@ Decyduje o tym `DATABASE_WRITES`. Ustaw je w `.env.development.local`, a w `.env
 | Kto widzi zmiany | wszyscy | tylko ten gość, do kliknięcia „Przywróć dane początkowe” |
 | Daty zamówień | prawdziwe | przesunięte tak, żeby ostatnie było z ostatniej doby |
 
-W ciasteczkach mieści się kilkanaście zamówień, potem znikają najstarsze. Logowanie w obu wersjach zapisuje sesję w bazie. Wersję publiczną można obejrzeć u siebie. Potrzebuje własnego pliku ze zmiennymi:
+W ciasteczkach mieści się kilkanaście zamówień i wiadomości. Gdy skończy się miejsce, strona pyta, czy usunąć 5 najstarszych zmian, i dopiero wtedy zapisuje nową. Logowanie w obu wersjach zapisuje sesję w bazie. Wersję publiczną można obejrzeć u siebie. Potrzebuje własnego pliku ze zmiennymi:
 
 ```bash
 cp .env.example .env.production.local   # wpisz BETTER_AUTH_SECRET i usuń DATABASE_WRITES

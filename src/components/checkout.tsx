@@ -9,6 +9,7 @@ import { placeOrder } from "@/app/actions";
 import { Choice } from "@/components/choice";
 import { ConfirmDialog, useUnsentWarning } from "@/components/confirm-dialog";
 import { Field } from "@/components/field";
+import { LimitDialog } from "@/components/limit-dialog";
 import { LoginForm } from "@/components/login-form";
 import { SuccessMark } from "@/components/success-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -75,6 +76,7 @@ export function Checkout({
   const [changed, setChanged] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState<"changed" | "error" | null>(null);
+  const [full, setFull] = useState<number | null>(null);
   const [paying, startPaying] = useTransition();
   /** Złożone zamówienie. Koszyk jest już wtedy pusty, więc podsumowanie bierze produkty stąd. */
   const [placed, setPlaced] = useState<{ id: number; lines: OrderLine[] } | null>(null);
@@ -103,14 +105,18 @@ export function Checkout({
 
   // Po zmianie etapu fokus idzie na nowy tytuł, więc czytnik ekranu go czyta, a okno przewija się na górę.
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), [step, paying]);
+  // Okno z limitem otwiera się tuż przed końcem płatności, więc wtedy tytuł nie może zabrać mu fokusu.
+  useEffect(() => {
+    if (full === null) title.current?.focus();
+  }, [step, paying, full]);
 
-  const pay = () => {
+  const pay = (makeRoom = false) => {
     setFailed(null);
     startPaying(async () => {
       // Kod BLIK i dane karty nie opuszczają przeglądarki, na serwer idzie tylko wybrany sposób płatności.
-      if (payment !== "pobranie") await new Promise((done) => setTimeout(done, BANK_DELAY));
-      const id = await placeOrder({ details, delivery, payment, cart, total }).catch(() => null);
+      if (payment !== "pobranie" && !makeRoom) await new Promise((done) => setTimeout(done, BANK_DELAY));
+      const id = await placeOrder({ details, delivery, payment, cart, total }, makeRoom).catch(() => null);
+      if (id !== null && typeof id === "object") return setFull(id.full);
       if (typeof id !== "number") {
         setFailed(id ?? "error");
         // Powodem może być wygasła sesja. Wtedy okno samo wraca do logowania.
@@ -210,7 +216,7 @@ export function Checkout({
               </Actions>
             </Form>
           ) : step === 3 ? (
-            <Form key="platnosc" onFormSubmit={pay} className={formLayout}>
+            <Form key="platnosc" onFormSubmit={() => pay()} className={formLayout}>
               {failed && (
                 <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-destructive">
                   {failed === "error"
@@ -303,6 +309,7 @@ export function Checkout({
         keep="Wróć do zamówienia"
         confirm="Przerwij"
       />
+      <LimitDialog full={full} what="changes" confirm="Usuń i zamów" onClose={() => setFull(null)} onConfirm={() => pay(true)} />
     </Dialog>
   );
 }

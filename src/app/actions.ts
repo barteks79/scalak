@@ -6,23 +6,26 @@ import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { db } from "@/db";
 import { messages, orders, stock } from "@/db/schema";
-import { readVisitor, savesToDatabase, writeVisitor } from "@/lib/demo";
+import { readVisitor, savesToDatabase, writeOrders, writeVisitor } from "@/lib/demo";
 import { parseMessage, type MessageInput } from "@/lib/message";
 import { OFFER_TAG, readOffer } from "@/lib/offer";
 import { parseOrder, shortName, type OrderInput } from "@/lib/order";
 import { variantsOf, withOffer, type Offer } from "@/lib/products";
 import { getUser } from "@/lib/session";
-import { MESSAGES_COOKIE, moveStock, OFFER_COOKIE, ORDERS_COOKIE } from "@/lib/visitor";
+import { fitMessages, MESSAGES_COOKIE, moveStock, OFFER_COOKIE, ORDERS_COOKIE } from "@/lib/visitor";
 
-/** Zwraca numer zamówienia, "changed", gdy nie zgadza się cena albo stan, lub null, gdy nikt nie jest zalogowany. */
+/**
+ * Zwraca numer zamówienia, "changed", gdy nie zgadza się cena albo stan, lub null, gdy nikt nie jest zalogowany. Gdy zmiany
+ * gościa się nie mieszczą, zwraca, ile najstarszych trzeba usunąć, a usuwa je dopiero z `makeRoom`.
+ */
 // shortcut: przy zapisie do bazy brak limitu zamówień na osobę, dodać przed prawdziwą sprzedażą.
-export async function placeOrder(input: OrderInput) {
+export async function placeOrder(input: OrderInput, makeRoom = false) {
   const user = await getUser();
   if (!user) return null;
   const offer = await readOffer();
   const order = parseOrder(input, withOffer(offer).flatMap(variantsOf));
   if (!savesToDatabase) {
-    if (order) return saveForVisitor({ ...order, userId: user.id }, offer);
+    if (order) return saveForVisitor({ ...order, userId: user.id }, offer, makeRoom);
     refresh();
     return "changed";
   }
@@ -35,15 +38,14 @@ export async function placeOrder(input: OrderInput) {
 type NewOrder = NonNullable<ReturnType<typeof parseOrder>> & { userId: string };
 
 /** To samo co `save`, tylko w ciasteczkach gościa. Stan sprawdził już `parseOrder`. */
-async function saveForVisitor({ userId, name, delivery, payment, items }: NewOrder, offer: Offer) {
+async function saveForVisitor({ userId, name, delivery, payment, items }: NewOrder, offer: Offer, makeRoom: boolean) {
   const visitor = await readVisitor();
   const [{ last }] = await db.select({ last: max(orders.id) }).from(orders);
   const id = Math.max(last ?? 0, ...visitor.orders.map((o) => o.id)) + 1;
   const createdAt = Math.floor(Date.now() / 1000);
   visitor.orders.push({ id, userId, createdAt, name: shortName(name), delivery, payment, status: "nowe", items });
   Object.assign(visitor.offer, moveStock(offer, items, -1));
-  await writeVisitor(visitor);
-  return id;
+  return (await writeOrders(visitor, id, offer, makeRoom)) ?? id;
 }
 
 /** Zdejmuje sztuki ze stanu i zapisuje zamówienie. Gdy choć jednej brakuje, nie zmienia niczego i zwraca null. */
@@ -67,9 +69,9 @@ async function save(order: NewOrder) {
   }
 }
 
-/** Zapisuje wiadomość z formularza kontaktowego, także bez logowania. Zwraca false, gdy coś się w niej nie zgadza. */
+/** Zapisuje wiadomość z formularza kontaktowego, także bez logowania. Zwraca false, gdy coś się w niej nie zgadza. `makeRoom` jak w `placeOrder`. */
 // shortcut: przy zapisie do bazy brak limitu wiadomości, dodać przed włączeniem DATABASE_WRITES na publicznej stronie.
-export async function sendMessage(input: MessageInput) {
+export async function sendMessage(input: MessageInput, makeRoom = false) {
   const message = parseMessage(input);
   if (!message) return false;
   if (savesToDatabase) {
@@ -78,7 +80,9 @@ export async function sendMessage(input: MessageInput) {
   }
   const visitor = await readVisitor();
   visitor.messages.push({ createdAt: Math.floor(Date.now() / 1000), name: shortName(message.name), body: message.body });
-  await writeVisitor(visitor);
+  const { messages: kept, removed } = fitMessages(visitor.messages);
+  if (removed && makeRoom !== true) return { full: removed };
+  await writeVisitor({ ...visitor, messages: kept });
   return true;
 }
 
